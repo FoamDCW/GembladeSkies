@@ -1,0 +1,80 @@
+name: Android title screen - build from source archive
+on:
+  push:
+    branches: [main]
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract supplied source archive
+        run: |
+          test -f GembladeSkies_TitleScreen_0.1.0_Source.zip
+          unzip -q GembladeSkies_TitleScreen_0.1.0_Source.zip -d source
+          test -f source/GembladeSkies/app/build.gradle
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install SDK platform
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Verify pure Java layout
+        working-directory: source/GembladeSkies
+        run: bash tools/check-layout.sh
+      - name: Compile debug APK and lint
+        working-directory: source/GembladeSkies
+        run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GembladeSkies-0.1.0-debug
+          path: source/GembladeSkies/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint
+          path: source/GembladeSkies/app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract supplied source archive
+        run: unzip -q GembladeSkies_TitleScreen_0.1.0_Source.zip -d source
+      - uses: actions/download-artifact@v4
+        with:
+          name: GembladeSkies-0.1.0-debug
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install APK and capture actual emulator evidence
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          profile: pixel_6
+          script: python3 source/GembladeSkies/tools/emulator_check.py apk/app-debug.apk
+      - name: Upload emulator screenshots and UI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: title-screen-runtime-evidence
+          path: evidence/
+          if-no-files-found: warn
