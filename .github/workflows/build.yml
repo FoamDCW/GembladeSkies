@@ -33,6 +33,21 @@ jobs:
         run: |
           command -v sdkmanager
           sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Apply API 26-compatible theme resource patch
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          base = Path('app/src/main/res/values/styles.xml')
+          original = base.read_text(encoding='utf-8')
+          item = '        <item name="android:windowLightNavigationBar">false</item>\n'
+          assert original.count(item) == 1, 'Unexpected theme source; review patch'
+          qualified = base.parent.parent / 'values-v27' / 'styles.xml'
+          assert not qualified.exists(), 'Existing API 27 theme; review patch'
+          qualified.parent.mkdir(parents=True, exist_ok=True)
+          qualified.write_text(original, encoding='utf-8')
+          base.write_text(original.replace(item, ''), encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
