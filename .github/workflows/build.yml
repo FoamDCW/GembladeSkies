@@ -81,6 +81,18 @@ jobs:
           assert s.count(old)==1 and 'android:hardwareAccelerated' not in s
           p.write_text(s.replace(old,old+' android:hardwareAccelerated="false"'),encoding='utf-8')
           PY
+      - name: Fix crystal frame gradient opacity
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/com/gemblade/skies/CrystalFrame.java')
+          s=p.read_text(encoding='utf-8')
+          old='float y,float h){p.setShader(new LinearGradient'
+          new='float y,float h){p.setAlpha(255);p.setShader(new LinearGradient'
+          assert s.count(old)==1, 'Unexpected crystal frame implementation'
+          p.write_text(s.replace(old,new),encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
