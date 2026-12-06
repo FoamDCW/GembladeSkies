@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', '.github/workflows/build.yml', 'DEVELOPMENT_TRACKER.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,8 +24,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
       - name: Install SDK platform
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        run: |
+          command -v sdkmanager
+          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
