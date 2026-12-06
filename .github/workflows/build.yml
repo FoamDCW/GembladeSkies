@@ -48,6 +48,18 @@ jobs:
           qualified.write_text(original, encoding='utf-8')
           base.write_text(original.replace(item, ''), encoding='utf-8')
           PY
+      - name: Apply settings persistence fix
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('app/src/main/java/com/gemblade/skies/MainActivity.java')
+          s = p.read_text(encoding='utf-8')
+          old = 'prefs.edit().putBoolean("sound",checked[0]).putBoolean("motion",checked[1]).apply();root.scene.setMotion(checked[1]);'
+          new = 'android.widget.ListView list=((AlertDialog)d).getListView();boolean soundEnabled=list.isItemChecked(0), motionEnabled=list.isItemChecked(1);if(prefs.edit().putBoolean("sound",soundEnabled).putBoolean("motion",motionEnabled).commit()){root.scene.setMotion(motionEnabled);}else{android.widget.Toast.makeText(this,"บันทึกการตั้งค่าไม่สำเร็จ",android.widget.Toast.LENGTH_LONG).show();}'
+          assert s.count(old)==1, 'Unexpected settings implementation'
+          p.write_text(s.replace(old,new),encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
@@ -75,6 +87,27 @@ jobs:
       - uses: actions/checkout@v4
       - name: Extract supplied source archive
         run: unzip -q GembladeSkies_TitleScreen_0.1.0_Source.zip -d source
+      - name: Strengthen settings persistence verification
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tools/emulator_check.py')
+          s=p.read_text(encoding='utf-8')
+          old="    tap(toggle);tap(find_text('บันทึก','save-settings'))"
+          new='\n'.join([
+              "    tap(toggle)",
+              "    assert find_text('เอฟเฟกต์เคลื่อนไหว','motion-toggled').get('checked')=='false'",
+              "    tap(find_text('บันทึก','save-settings'))",
+              "    find_id('start_game')",
+              "    data=adb('exec-out','run-as',PKG,'cat','shared_prefs/title_preferences.xml')",
+              "    (OUT/'settings-persisted.xml').write_bytes(data)",
+              "    assert any(n.get('name')=='motion' and n.get('value')=='false' for n in ET.fromstring(data).iter('boolean')), 'Motion setting was not persisted to disk'",
+          ])
+          assert s.count(old)==1
+          p.write_text(s.replace(old,new),encoding='utf-8')
+          compile(p.read_text(encoding='utf-8'),str(p),'exec')
+          PY
       - uses: actions/download-artifact@v4
         with:
           name: GembladeSkies-0.1.0-debug
