@@ -60,6 +60,26 @@ jobs:
           assert s.count(old)==1, 'Unexpected settings implementation'
           p.write_text(s.replace(old,new),encoding='utf-8')
           PY
+      - name: Reduce redundant title rendering and pause when unfocused
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/com/gemblade/skies/TitleScene.java')
+          s=p.read_text(encoding='utf-8')
+          old='p.setAlpha(255);c.drawBitmap(environment,null,new RectF((getWidth()-w)/2,(getHeight()-h)/2,(getWidth()+w)/2,(getHeight()+h)/2),p);c.drawColor(0x7702193b);'
+          new='c.save(); c.clipOutRect(fit.x(),fit.y(),fit.x()+864*fit.scale(),fit.y()+1536*fit.scale()); p.setAlpha(255);c.drawBitmap(environment,null,new RectF((getWidth()-w)/2,(getHeight()-h)/2,(getWidth()+w)/2,(getHeight()+h)/2),p);c.drawColor(0x7702193b);c.restore();'
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          old='if(motion&&active&&isShown())postInvalidateDelayed(33);'
+          new='if(motion&&active&&isShown()&&hasWindowFocus())postInvalidateDelayed(33);'
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          anchor='    @Override protected void onDraw(Canvas c)'
+          assert s.count(anchor)==1
+          s=s.replace(anchor,'    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)invalidate();}\n'+anchor)
+          p.write_text(s,encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
@@ -107,6 +127,51 @@ jobs:
           assert s.count(old)==1
           p.write_text(s.replace(old,new),encoding='utf-8')
           compile(p.read_text(encoding='utf-8'),str(p),'exec')
+          PY
+      - name: Harden UI dump collection and retain ANR detection
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tools/emulator_check.py')
+          s=p.read_text(encoding='utf-8')
+          old="    shell('uiautomator','dump','/sdcard/gemblade-window.xml')"
+          new='\n'.join([
+              "    shell('rm','-f','/sdcard/gemblade-window.xml')",
+              "    dump=shell('uiautomator','dump','/sdcard/gemblade-window.xml')",
+              "    (OUT/(name+'-dump.txt')).write_bytes(dump)",
+          ])
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          old='    for i in range(8):\n        root=ui(name)'
+          new='\n'.join([
+              '    for i in range(12):',
+              '        try:',
+              '            root=ui(name)',
+              '        except (ET.ParseError, subprocess.CalledProcessError) as e:',
+              "            (OUT/(name+'-retry-'+str(i)+'.txt')).write_text(repr(e),encoding='utf-8')",
+              '            time.sleep(1.5)',
+              '            continue',
+          ])
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          old="    adb('install','-r',sys.argv[1]);shell('pm','clear',PKG);launch()"
+          new='\n'.join([
+              '    time.sleep(30) # Allow post-boot system services to settle before installing.',
+              "    adb('logcat','-b','events','-c')",
+              "    adb('install','-r',sys.argv[1]);shell('pm','clear',PKG);launch()",
+          ])
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          anchor="    (OUT/'RESULT.txt').write_text('PASS:"
+          assert s.count(anchor)==1
+          s=s.replace(anchor,"    events=adb('logcat','-b','events','-d')\n    (OUT/'events.txt').write_bytes(events)\n    assert not any(b'am_anr' in line and PKG.encode() in line for line in events.splitlines()), 'Game ANR detected during test'\n"+anchor)
+          old="    try: (OUT/'logcat.txt').write_bytes(adb('logcat','-d','-t','800'))"
+          new="    try: (OUT/'events.txt').write_bytes(adb('logcat','-b','events','-d'))\n    except Exception: pass\n"+old
+          assert s.count(old)==1
+          s=s.replace(old,new)
+          compile(s,str(p),'exec')
+          p.write_text(s,encoding='utf-8')
           PY
       - uses: actions/download-artifact@v4
         with:
