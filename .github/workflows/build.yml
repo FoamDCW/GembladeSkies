@@ -361,6 +361,53 @@ jobs:
           compile(s,str(p),'exec')
           p.write_text(s,encoding='utf-8')
           PY
+      - name: Verify enabled motion across all viewports and record performance evidence
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tools/emulator_check.py')
+          s=p.read_text(encoding='utf-8')
+          anchor="    finally: shell('wm','size','reset')"
+          assert s.count(anchor)==1
+          block='\n'.join([
+              "    # Existing checks deliberately disable motion; now exercise the enabled path.",
+              "    tap(find_id('settings'))",
+              "    toggle=find_text('เอฟเฟกต์เคลื่อนไหว','motion-disabled-before-soak')",
+              "    assert toggle.get('checked')=='false',toggle",
+              "    tap(toggle)",
+              "    assert find_text('เอฟเฟกต์เคลื่อนไหว','motion-enabled-before-save').get('checked')=='true'",
+              "    tap(find_text('บันทึก','save-motion-enabled'))",
+              "    find_id('start_game')",
+              "    data=adb('exec-out','run-as',PKG,'cat','shared_prefs/title_preferences.xml')",
+              "    (OUT/'motion-enabled-persisted.xml').write_bytes(data)",
+              "    assert any(n.get('name')=='motion' and n.get('value')=='true' for n in ET.fromstring(data).iter('boolean')), 'Enabled motion was not persisted'",
+              "    shell('am','force-stop',PKG);launch()",
+              "    tap(find_id('settings'))",
+              "    assert find_text('เอฟเฟกต์เคลื่อนไหว','motion-enabled-after-relaunch').get('checked')=='true'",
+              "    tap(find_text('ยกเลิก','close-settings-before-soak'))",
+              "    try:",
+              "        for w,h in [(864,1536),(1080,2340),(1080,2400)]:",
+              "            tag=f'{w}x{h}'",
+              "            shell('wm','size',tag);time.sleep(2)",
+              "            find_id('start_game')",
+              "            (OUT/f'motion-{tag}-mem-before.txt').write_bytes(shell('dumpsys','meminfo',PKG))",
+              "            shell('dumpsys','gfxinfo',PKG,'reset')",
+              "            shot(f'motion-{tag}-before')",
+              "            time.sleep(20)",
+              "            for name in ('start_game','settings','game_info','version'): find_id(name)",
+              "            shot(f'motion-{tag}-after')",
+              "            (OUT/f'motion-{tag}-mem-after.txt').write_bytes(shell('dumpsys','meminfo',PKG))",
+              "            (OUT/f'motion-{tag}-gfxinfo.txt').write_bytes(shell('dumpsys','gfxinfo',PKG,'framestats'))",
+              "            events=adb('logcat','-b','events','-d')",
+              "            assert not any((b'am_anr' in line or b'am_crash' in line) and PKG.encode() in line for line in events.splitlines()), 'Game ANR/crash during motion test '+tag",
+              "    finally: shell('wm','size','reset')",
+              "    (OUT/'MOTION_RESULT.txt').write_text('PASS: motion re-enabled and persisted after relaunch; 20-second foreground observation per viewport; UI available and no game ANR/crash event. Raw meminfo/gfxinfo captured; no physical-device FPS or RAM acceptance threshold claimed.\\n',encoding='utf-8')",
+          ])
+          s=s.replace(anchor,anchor+'\n'+block)
+          compile(s,str(p),'exec')
+          p.write_text(s,encoding='utf-8')
+          PY
       - uses: actions/download-artifact@v4
         with:
           name: GembladeSkies-0.1.0-debug
