@@ -7,6 +7,12 @@ OUT=Path('qa-evidence'); OUT.mkdir(exist_ok=True)
 def adb(*a): return subprocess.check_output(['adb',*a],stderr=subprocess.STDOUT,timeout=45)
 def shell(*a): return adb('shell',*a)
 def log(tag): return adb('logcat','-b','main','-d','-s',tag+':I','*:S')
+def process_id():
+    pid=shell('pidof',PKG).strip()
+    assert pid, 'Game process missing'
+    return pid
+def loader_starts():
+    return (log('GembladeLoad').count(b'begin generation='),log('GembladeGameLoad').count(b'begin generation='))
 def save(name,data): (OUT/name).write_bytes(data)
 def shot(name): save(name+'.png',adb('exec-out','screencap','-p'))
 def poll(fn,label,seconds=25):
@@ -77,6 +83,7 @@ def main():
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
     shot('resource-before-home')
     def background_loading(tag,extra,label,stage):
+        pid=process_id();starts=loader_starts()
         before=log(tag)
         shell('input','keyevent','KEYCODE_HOME')
         poll(lambda:log(tag).count(b'stopped frames=')>before.count(b'stopped frames='),stage+' did not stop')
@@ -85,18 +92,25 @@ def main():
         launch(*extra)
         text(label,stage+'-resumed')
         poll(lambda:log(tag).count(b'resumed phase_ms=')>stopped.count(b'resumed phase_ms='),stage+' did not resume')
+        resumed=log(tag)
+        old_phase=re.findall(rb'stopped frames=\d+ phase_ms=(\d+)',stopped)
+        new_phase=re.findall(rb'resumed phase_ms=(\d+)',resumed)
+        assert old_phase and new_phase and old_phase[-1]==new_phase[-1],stage+' phase restarted or jumped'
+        assert process_id()==pid and loader_starts()==starts,stage+' restarted instead of resuming'
         shot(stage+'-after-home')
-        save(stage+'-lifecycle.txt',log(tag))
+        save(stage+'-lifecycle.txt',resumed)
     background_loading('GembladeResourceFx',initial_extra,'กำลังโหลดทรัพยากร...','resource')
     acknowledge('initial')
     byid('start_game','lifecycle-title')
     # Title: observe periodic render samples; none should accumulate while backgrounded.
     poll(lambda:b'redraw_hz=' in log('GembladeRender'),'title render sample',20)
+    title_pid=process_id();title_starts=loader_starts()
     shell('input','keyevent','KEYCODE_HOME');time.sleep(1)
     paused=log('GembladeRender');time.sleep(7)
     assert log('GembladeRender')==paused,'title render samples continued in background'
     launch(*initial_extra);byid('start_game','title-resumed')
     poll(lambda:log('GembladeRender').count(b'redraw_hz=')>paused.count(b'redraw_hz='),'title did not resume',20)
+    assert process_id()==title_pid and loader_starts()==title_starts,'title restarted instead of resuming'
     save('title-lifecycle.txt',log('GembladeRender'))
     # Haptics enabled/disabled for both sliders and audio checkboxes.
     open_settings('haptic-enabled')
@@ -114,6 +128,21 @@ def main():
     tap(text('เพลงพื้นหลัง','cancel-music'));slider('ระดับเสียงเพลง','cancel-volume',.35)
     close_settings('cancel');assert prefs()==baseline,'Cancel changed saved settings'
     save('haptic-enabled-disabled.txt',log('GembladeHaptic'))
+    # Capture actual held-button artwork. Screenshots are visual evidence only;
+    # no assertion of the exact scale from a different pressed-state raster.
+    info_button=byid('game_info','press-before');x,y=center(info_button)
+    shot('press-idle')
+    hold=subprocess.Popen(['adb','shell','input','swipe',str(x),str(y),str(x),str(y),'3500'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    try:
+        time.sleep(.65)
+        assert hold.poll() is None,'Input hold ended before screenshot'
+        shot('press-held')
+    finally:
+        hold_output,_=hold.communicate(timeout=15)
+        save('press-command.txt',hold_output)
+    assert hold.returncode==0,'Held input command failed'
+    tap(text('ปิด','press-info-close'))
+    byid('game_info','press-released');time.sleep(.3);shot('press-released')
     # Game Loading lifecycle, including gate and back navigation.
     tap(byid('start_game','game-start'))
     poll(lambda:b'capture_ready step=2' in log('GembladeGameLoad'),'game capture marker')
@@ -128,17 +157,24 @@ def main():
         size=f'{w}x{h}';shell('wm','size',size);cold(*initial_extra)
         poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),size+' initial capture')
         text('กำลังโหลดทรัพยากร...',size+'-resource');shot(size+'-resource')
-        assert b'resumed phase_ms=' not in log('GembladeResourceFx'),size+' resource motion with off preference'
+        time.sleep(3)
+        resource_off=log('GembladeResourceFx')
+        assert not any(marker in resource_off for marker in (b'resumed phase_ms=',b'frame=1 phase_ms=',b'cadence_ms=')),size+' resource motion with off preference'
         acknowledge('initial');byid('start_game',size+'-title');shot(size+'-title')
         open_settings(size+'-settings');shot(size+'-settings')
         for label in ('เพลงพื้นหลัง','เสียงปุ่ม','เอฟเฟกต์เคลื่อนไหว','การสั่นตอบสนอง','บันทึก','ยกเลิก'):text(label,size+'-settings-'+str(len(label)))
         close_settings(size+'-settings-close')
         tap(byid('game_info',size+'-info'));text('ปิด',size+'-info-close');shot(size+'-info');tap(text('ปิด',size+'-info-action'))
+        # Title emits a sample only after five seconds of drawing. Observe beyond
+        # that window with focus on Title, not while a dialog covers it.
+        byid('start_game',size+'-motion-off-title');time.sleep(8)
         assert b'redraw_hz=' not in log('GembladeRender'),size+' title motion with off preference'
         tap(byid('start_game',size+'-game-start'))
         poll(lambda:b'capture_ready step=2' in log('GembladeGameLoad'),size+' game capture')
         text('กำลังโหลดทรัพยากร...',size+'-game-loading');shot(size+'-game-loading')
-        assert b'resumed phase_ms=' not in log('GembladeGameFx'),size+' game motion with off preference'
+        time.sleep(3)
+        game_off=log('GembladeGameFx')
+        assert not any(marker in game_off for marker in (b'resumed phase_ms=',b'frame=1 phase_ms=',b'cadence_ms=')),size+' game motion with off preference'
         acknowledge('game');n=text('ตกลง',size+'-gate');shot(size+'-gate')
         tap(n);byid('start_game',size+'-title-return')
         for tag in ('GembladeResourceFx','GembladeRender','GembladeGameFx'):save(size+'-'+tag+'.txt',log(tag))
