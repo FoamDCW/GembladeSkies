@@ -240,33 +240,6 @@ jobs:
           s=s.replace(old,new)
           p.write_text(s,encoding='utf-8')
           PY
-      - name: Verify pure Java layout
-        working-directory: source/GembladeSkies
-        run: bash tools/check-layout.sh
-      - name: Compile debug APK and lint
-        working-directory: source/GembladeSkies
-        run: gradle --no-daemon :app:assembleDebug :app:lintDebug
-      - name: Upload installable debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: GembladeSkies-0.1.0-debug
-          path: source/GembladeSkies/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-      - name: Upload lint report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-lint
-          path: source/GembladeSkies/app/build/reports/lint-results-debug.*
-          if-no-files-found: ignore
-  emulator:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - name: Extract supplied source archive
-        run: unzip -q GembladeSkies_TitleScreen_0.1.0_Source.zip -d source
       - name: Strengthen settings persistence verification
         working-directory: source/GembladeSkies
         run: |
@@ -408,6 +381,90 @@ jobs:
           compile(s,str(p),'exec')
           p.write_text(s,encoding='utf-8')
           PY
+      - name: Verify pure Java layout
+        working-directory: source/GembladeSkies
+        run: bash tools/check-layout.sh
+      - name: Materialize complete source delivery from patched build tree
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, os, zipfile
+          root=Path('source/GembladeSkies')
+          out=Path('delivery')
+          out.mkdir(exist_ok=True)
+          (root/'.github/workflows/build.yml').write_text("name: Android title screen - build and verify\non:\n  push:\n    branches: [main]\n  workflow_dispatch:\npermissions:\n  contents: read\njobs:\n  build:\n    runs-on: ubuntu-latest\n    timeout-minutes: 25\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-java@v4\n        with:\n          distribution: temurin\n          java-version: '17'\n      - uses: gradle/actions/setup-gradle@v4\n        with:\n          gradle-version: '8.9'\n      - name: Set up Android SDK\n        uses: android-actions/setup-android@v3\n        with:\n          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'\n          log-accepted-android-sdk-licenses: false\n      - name: Install SDK platform\n        run: |\n          command -v sdkmanager\n          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'\n      - name: Verify pure Java layout\n        run: bash tools/check-layout.sh\n      - name: Compile debug APK and lint\n        run: gradle --no-daemon :app:assembleDebug :app:lintDebug\n      - name: Verify APK debug signature and checksum\n        run: |\n          set -euo pipefail\n          apk=app/build/outputs/apk/debug/app-debug.apk\n          mkdir -p delivery\n          \"$ANDROID_HOME/build-tools/35.0.0/apksigner\" verify --verbose --print-certs \"$apk\" | tee delivery/apk-signature.txt\n          sha256sum \"$apk\" | tee delivery/apk-sha256.txt\n      - name: Upload APK verification report\n        uses: actions/upload-artifact@v4\n        with:\n          name: apk-verification\n          path: delivery/apk-*.txt\n          if-no-files-found: error\n      - name: Upload installable debug APK\n        uses: actions/upload-artifact@v4\n        with:\n          name: GembladeSkies-0.1.0-debug\n          path: app/build/outputs/apk/debug/app-debug.apk\n          if-no-files-found: error\n      - name: Upload lint report\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: android-lint\n          path: app/build/reports/lint-results-debug.*\n          if-no-files-found: ignore\n  emulator:\n    needs: build\n    runs-on: ubuntu-latest\n    timeout-minutes: 40\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/download-artifact@v4\n        with:\n          name: GembladeSkies-0.1.0-debug\n          path: apk\n      - uses: actions/setup-java@v4\n        with:\n          distribution: temurin\n          java-version: '17'\n      - name: Set up Android SDK for emulator\n        uses: android-actions/setup-android@v3\n        with:\n          packages: 'platform-tools emulator'\n          log-accepted-android-sdk-licenses: false\n      - name: Enable KVM\n        run: |\n          echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules\n          sudo udevadm control --reload-rules\n          sudo udevadm trigger --name-match=kvm\n      - name: Install APK and capture actual emulator evidence\n        uses: reactivecircus/android-emulator-runner@v2\n        with:\n          api-level: 35\n          target: google_apis\n          arch: x86_64\n          disable-animations: true\n          profile: pixel_6\n          script: python3 tools/emulator_check.py apk/app-debug.apk\n      - name: Upload emulator screenshots and UI evidence\n        if: always()\n        uses: actions/upload-artifact@v4\n        with:\n          name: title-screen-runtime-evidence\n          path: evidence/\n          if-no-files-found: warn\n",encoding='utf-8')
+          (root/'DEVELOPMENT_TRACKER.md').write_text(Path('DEVELOPMENT_TRACKER.md').read_text(encoding='utf-8')+'\nSource package assembled from CI commit '+os.environ['GITHUB_SHA']+'; consult matching Actions run for current validation.\n',encoding='utf-8')
+          readme=root/'README.md'
+          content=readme.read_text(encoding='utf-8')
+          content=content.replace('**Status: NOT ACCEPTED / NOT ANDROID-BUILD-VERIFIED.**','**Status: Title screen only; visual acceptance pending. See matching CI run for build/runtime status.**')
+          content=content.replace('fitted to an invariant 864×1536 portrait reference canvas within safe insets','scaled from 864×1536 with safe-area top/bottom anchoring')
+          content=content.replace('The full Android build and emulator did **not** run in the authoring environment: SDK/Gradle/adb absent and network name resolution blocked. No APK or runtime screenshot is claimed or included.','The source authoring environment did not run Android locally. GitHub Actions has verified prior title builds, including run 47727994633. This archive contains the already-applied source/test patches; the APK and actual screenshots are separate Actions artifacts. Software Canvas and the 8 Hz effect update cadence remain provisional. Physical-device FPS/RAM, production signing and visual acceptance are not certified.')
+          readme.write_text(content+'\n## Source package provenance\nCI commit: '+os.environ['GITHUB_SHA']+'\nThis project has the source patches applied, not the original ZIP bootstrap workflow. Extract the GembladeSkies folder and upload its contents to a repository root; a standalone workflow is included. Its independent execution has not yet been verified.\n',encoding='utf-8')
+          (root/'docs/CI_PROVENANCE.txt').write_text('commit='+os.environ['GITHUB_SHA']+'\nrun='+os.environ['GITHUB_RUN_ID']+'\nOriginal historical reports are retained; current results are in matching CI artifacts.\n',encoding='utf-8')
+          archive=out/'GembladeSkies_TitleScreen_0.1.0_Updated_Source.zip'
+          files=sorted(p for p in root.rglob('*') if p.is_file())
+          assert files and not any('build' in p.relative_to(root).parts or '.gradle' in p.relative_to(root).parts for p in files)
+          with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
+              for p in files:
+                  z.write(p,Path('GembladeSkies')/p.relative_to(root))
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None
+              assert 'GembladeSkies/app/src/main/res/values-v27/styles.xml' in z.namelist()
+              assert 'GembladeSkies/.github/workflows/build.yml' in z.namelist()
+          (out/'source-sha256.txt').write_text(hashlib.sha256(archive.read_bytes()).hexdigest()+'  '+archive.name+'\n',encoding='utf-8')
+          PY
+      - name: Upload complete patched source package
+        uses: actions/upload-artifact@v4
+        with:
+          name: GembladeSkies-updated-source
+          path: |
+            delivery/GembladeSkies_TitleScreen_0.1.0_Updated_Source.zip
+            delivery/source-sha256.txt
+          if-no-files-found: error
+      - name: Compile debug APK and lint
+        working-directory: source/GembladeSkies
+        run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - name: Verify APK debug signature and checksum
+        run: |
+          set -euo pipefail
+          apk=source/GembladeSkies/app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p delivery
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" | tee delivery/apk-signature.txt
+          sha256sum "$apk" | tee delivery/apk-sha256.txt
+      - name: Upload APK verification report
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-verification
+          path: delivery/apk-*.txt
+          if-no-files-found: error
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GembladeSkies-0.1.0-debug
+          path: source/GembladeSkies/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint
+          path: source/GembladeSkies/app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: GembladeSkies-updated-source
+          path: source-package
+      - name: Verify and extract identical patched source
+        run: |
+          cd source-package
+          sha256sum -c source-sha256.txt
+          unzip -q GembladeSkies_TitleScreen_0.1.0_Updated_Source.zip -d ../source
       - uses: actions/download-artifact@v4
         with:
           name: GembladeSkies-0.1.0-debug
