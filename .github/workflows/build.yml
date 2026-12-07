@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip']
   workflow_dispatch:
 permissions:
   contents: read
@@ -436,6 +436,48 @@ jobs:
           s=s.replace(old,'setBackground(new PremiumStartFrame(context,primary?R.drawable.title_start_premium:R.drawable.title_secondary_premium));')
           p.write_text(s,encoding='utf-8')
           print('Integrated original alpha WebP secondary frame; labels, icons, layout and touch behavior unchanged')
+          PY
+      - name: Integrate approved three-character title scene and localized mesh motion
+        if: ${{ hashFiles('title-cast-update.zip') != '' }}
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, zipfile
+          package=Path('../../title-cast-update.zip')
+          assert hashlib.sha256(package.read_bytes()).hexdigest()=='cb501686bc4b6c2626e3f6541c5a9fa2f4d07d25198f847eb4570a6d0afa4779', 'Unexpected scene package bytes'
+          root=Path('app/src/main/java/com/gemblade/skies')
+          drawable=Path('app/src/main/res/drawable-nodpi')
+          drawable.mkdir(parents=True,exist_ok=True)
+          with zipfile.ZipFile(package) as z:
+              assert set(z.namelist())=={'TitleScene.java','title_cast_scene.webp','title-secondary-premium.webp'} and z.testzip() is None
+              (root/'TitleScene.java').write_bytes(z.read('TitleScene.java'))
+              (drawable/'title_cast_scene.webp').write_bytes(z.read('title_cast_scene.webp'))
+              (drawable/'title_secondary_premium.webp').write_bytes(z.read('title-secondary-premium.webp'))
+          p=root/'TitleLayout.java'
+          s=p.read_text(encoding='utf-8')
+          for old,new in [('new Box(79,12,623,332)','new Box(88,65,776,385)'),('new Box(455,434,864,890)','new Box(70,410,825,935)')]:
+              assert s.count(old)==1, 'Unexpected reference layout'
+              s=s.replace(old,new)
+          p.write_text(s,encoding='utf-8')
+          p=root/'PremiumStartFrame.java'
+          s=p.read_text(encoding='utf-8')
+          if 'PremiumStartFrame(Context context,int artwork)' not in s:
+              old='PremiumStartFrame(Context context){'
+              assert s.count(old)==1
+              s=s.replace(old,'PremiumStartFrame(Context context){this(context,R.drawable.title_start_premium);}\n    PremiumStartFrame(Context context,int artwork){')
+              old='context.getResources(),R.drawable.title_start_premium,opts'
+              assert s.count(old)==1
+              s=s.replace(old,'context.getResources(),artwork,opts')
+              p.write_text(s,encoding='utf-8')
+          p=root/'TitleButton.java'
+          s=p.read_text(encoding='utf-8')
+          old='setBackground(primary?new PremiumStartFrame(context):new CrystalFrame(false,true));'
+          new='setBackground(new PremiumStartFrame(context,primary?R.drawable.title_start_premium:R.drawable.title_secondary_premium));'
+          if new not in s:
+              assert s.count(old)==1
+              p.write_text(s.replace(old,new),encoding='utf-8')
+          print('New three-character scene, local mesh motion and secondary art integrated; native controls and approval gate retained.')
           PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
