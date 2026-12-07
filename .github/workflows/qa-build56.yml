@@ -17,7 +17,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 47898431592 --repo "${{ github.repository }}" --name GembladeSkies-0.1.0-debug --dir apk
+          mkdir -p apk
+          gh api "/repos/${{ github.repository }}/actions/artifacts/16094739191/zip" > build56-apk.zip
+          unzip -q build56-apk.zip -d apk
           echo 'f2265eec2f04981524ee8b65a80485bf6232b6a258ca9f703e985f28ae4cb782  apk/app-debug.apk' | sha256sum -c -
           python3 -m py_compile qa/build56_supplemental.py
       - uses: actions/setup-java@v4
