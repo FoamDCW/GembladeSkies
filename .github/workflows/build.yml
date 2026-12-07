@@ -528,23 +528,13 @@ jobs:
           assert t.count(old)==1
           test.write_text(t.replace(old,old+'\n'+ 'javac --release 17 -d "$OUT" app/src/main/java/com/gemblade/skies/CastMotion.java\njava -cp "$OUT" com.gemblade.skies.CastMotion'),encoding='utf-8')
           PY
-      - name: Integrate Chonburi Thai labels and gold vector menu icons
+      - name: Integrate version-badge Typeface and gold vector menu icons
         working-directory: source/GembladeSkies
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import hashlib, shutil, urllib.request
+          import shutil
           root=Path('app/src/main/java/com/gemblade/skies')
-          fonts=Path('app/src/main/assets/fonts')
-          fonts.mkdir(parents=True,exist_ok=True)
-          base='https://raw.githubusercontent.com/google/fonts/f2bdc7d8394ddd713df33f9a2ef60dea7afe9bf4/ofl/chonburi/'
-          files={'Chonburi-Regular.ttf':('62b5217d11537dbbfdbfd3ea1bb3503b223d0c57',170492),
-                 'OFL.txt':('b0f459749148d3d07c0bcc6967c930a94001bd0e',4359)}
-          for name,(sha,size) in files.items():
-              with urllib.request.urlopen(base+name,timeout=45) as response:
-                  data=response.read()
-              assert len(data)==size and hashlib.sha1(b'blob '+str(len(data)).encode()+bytes([0])+data).hexdigest()==sha, 'Font/license bytes differ from verified Git blob: '+name
-              (fonts/name).write_bytes(data)
           shutil.copyfile('../../patches/TitleButton.java',root/'TitleButton.java')
           p=root/'TitleRoot.java'
           s=p.read_text(encoding='utf-8')
@@ -554,7 +544,8 @@ jobs:
           assert s.count('new TitleButton(c,"ตั้งค่า",false,1)')==1
           assert s.count('new TitleButton(c,"ข้อมูลเกม",false,2)')==1
           p.write_text(s,encoding='utf-8')
-          print('Chonburi and OFL verified; gold play/gear/info and live Thai labels integrated; original native IDs and touch targets retained.')
+          assert 'version.setTypeface(Typeface.DEFAULT,Typeface.BOLD)' in s, 'Version badge Typeface changed'
+          print('Version badge and title buttons use Android DEFAULT Bold; gold icons and native touch targets retained.')
           PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies

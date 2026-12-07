@@ -29,7 +29,7 @@ final class TitleButton extends Button {
 
     TitleButton(Context context,String label,boolean primary,int icon){
         super(context);this.primary=primary;this.icon=icon;
-        face=Typeface.createFromAsset(context.getAssets(),"fonts/Chonburi-Regular.ttf");
+        face=Typeface.create(Typeface.DEFAULT,Typeface.BOLD);
         setText(label);setAllCaps(false);setGravity(Gravity.CENTER);setTypeface(face);
         setTextColor(0xffffe5a1);
         setBackgroundTintList(null);
@@ -80,7 +80,7 @@ final class TitleButton extends Button {
         int w=getWidth(),h=getHeight();
         if(w<=0||h<=0)return;
         labelPaint.setTypeface(face);
-        labelPaint.setTextScaleX(.95f);
+        labelPaint.setTextScaleX(1f);
         labelPaint.setStyle(Paint.Style.FILL);
         labelPaint.setShader(null);
         float size=Math.max(1,requestedSize);
