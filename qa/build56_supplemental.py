@@ -1,0 +1,163 @@
+"""Supplemental UI QA for the exact Build 56 APK; no runtime source changes."""
+from pathlib import Path
+import re, subprocess, sys, time, xml.etree.ElementTree as ET
+
+PKG='com.gemblade.skies'
+OUT=Path('qa-evidence'); OUT.mkdir(exist_ok=True)
+def adb(*a): return subprocess.check_output(['adb',*a],stderr=subprocess.STDOUT,timeout=45)
+def shell(*a): return adb('shell',*a)
+def log(tag): return adb('logcat','-b','main','-d','-s',tag+':I','*:S')
+def save(name,data): (OUT/name).write_bytes(data)
+def shot(name): save(name+'.png',adb('exec-out','screencap','-p'))
+def poll(fn,label,seconds=25):
+    end=time.monotonic()+seconds
+    while time.monotonic()<end:
+        result=fn()
+        if result: return result
+        time.sleep(.4)
+    raise AssertionError(label)
+def ui(tag):
+    shell('rm','-f','/sdcard/gemblade-qa.xml')
+    shell('uiautomator','dump','/sdcard/gemblade-qa.xml')
+    data=adb('exec-out','cat','/sdcard/gemblade-qa.xml')
+    save(tag+'.xml',data)
+    return [n.attrib for n in ET.fromstring(data).iter('node')]
+def node(tag,predicate):
+    def find():
+        try: return next((n for n in ui(tag) if predicate(n)),None)
+        except (ET.ParseError,subprocess.CalledProcessError): return None
+    return poll(find,'Missing UI node '+tag)
+def text(label,tag): return node(tag,lambda n:n.get('text')==label and n.get('package')==PKG)
+def byid(id,tag): return node(tag,lambda n:n.get('resource-id')==PKG+':id/'+id)
+def center(n):
+    l,t,r,b=map(int,re.findall(r'\d+',n['bounds']))
+    assert r>l and b>t,n
+    return (l+r)//2,(t+b)//2
+def tap(n):
+    x,y=center(n);shell('input','tap',str(x),str(y));time.sleep(.35)
+def slider(label,tag,fraction):
+    n=node(tag,lambda n:n.get('content-desc')==label and n.get('class')=='android.widget.SeekBar')
+    l,t,r,b=map(int,re.findall(r'\d+',n['bounds']))
+    shell('input','tap',str(round(l+(r-l)*fraction)),str((t+b)//2));time.sleep(.35)
+    return node(tag+'-value',lambda n:re.fullmatch(re.escape(label)+r' \d+%',n.get('text','')) is not None)
+def prefs():
+    raw=adb('exec-out','run-as',PKG,'cat','shared_prefs/title_preferences.xml')
+    return {n.get('name'):n.get('value') for n in ET.fromstring(raw)}
+def launch(*extra):
+    shell('am','start','-W','-f','0x10200000','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-n',PKG+'/.MainActivity',*extra)
+def cold(*extra):
+    shell('am','force-stop',PKG)
+    shell('run-as',PKG,'mkdir','-p','files')
+    shell('run-as',PKG,'rm','-f','files/capture_initial_done','files/capture_game_done')
+    adb('logcat','-b','main','-c')
+    launch(*extra)
+def acknowledge(stage): shell('run-as',PKG,'touch','files/capture_'+stage+'_done')
+def haptic_rows(): return re.findall(rb'control=(\w+) enabled=(true|false) dispatched=(true|false)',log('GembladeHaptic'))
+def assert_haptic(control,enabled,delivered):
+    assert (control.encode(),str(enabled).lower().encode(),str(delivered).lower().encode()) in haptic_rows(),control
+def open_settings(tag): tap(byid('settings',tag+'-open'));text('ตั้งค่า',tag+'-heading')
+def close_settings(tag,save_changes=False):
+    tap(text('บันทึก' if save_changes else 'ยกเลิก',tag+'-action'));byid('start_game',tag+'-title')
+def toggle(label,tag,desired):
+    n=text(label,tag+'-before')
+    if n.get('checked')!=str(desired).lower():tap(n)
+    assert text(label,tag+'-after').get('checked')==str(desired).lower(),label
+def main():
+    time.sleep(30)
+    adb('install','-r',sys.argv[1]);shell('pm','clear',PKG)
+    shell('settings','put','system','haptic_feedback_enabled','1')
+    shell('settings','put','global','animator_duration_scale','1')
+    adb('logcat','-b','events','-c')
+    shell('wm','size','1080x2400')
+    # Resource Loading: hold only using the existing bounded debug capture handshake.
+    initial_extra=('--ez','capture_loading','true','--ez','capture_game_loading','true')
+    cold(*initial_extra)
+    poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
+    text('กำลังโหลดทรัพยากร...','lifecycle-resource')
+    poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
+    shot('resource-before-home')
+    def background_loading(tag,extra,label,stage):
+        before=log(tag)
+        shell('input','keyevent','KEYCODE_HOME')
+        poll(lambda:log(tag).count(b'stopped frames=')>before.count(b'stopped frames='),stage+' did not stop')
+        stopped=log(tag);time.sleep(3)
+        assert log(tag)==stopped,stage+' continued logging in background'
+        launch(*extra)
+        text(label,stage+'-resumed')
+        poll(lambda:log(tag).count(b'resumed phase_ms=')>stopped.count(b'resumed phase_ms='),stage+' did not resume')
+        shot(stage+'-after-home')
+        save(stage+'-lifecycle.txt',log(tag))
+    background_loading('GembladeResourceFx',initial_extra,'กำลังโหลดทรัพยากร...','resource')
+    acknowledge('initial')
+    byid('start_game','lifecycle-title')
+    # Title: observe periodic render samples; none should accumulate while backgrounded.
+    poll(lambda:b'redraw_hz=' in log('GembladeRender'),'title render sample',20)
+    shell('input','keyevent','KEYCODE_HOME');time.sleep(1)
+    paused=log('GembladeRender');time.sleep(7)
+    assert log('GembladeRender')==paused,'title render samples continued in background'
+    launch(*initial_extra);byid('start_game','title-resumed')
+    poll(lambda:log('GembladeRender').count(b'redraw_hz=')>paused.count(b'redraw_hz='),'title did not resume',20)
+    save('title-lifecycle.txt',log('GembladeRender'))
+    # Haptics enabled/disabled for both sliders and audio checkboxes.
+    open_settings('haptic-enabled')
+    toggle('การสั่นตอบสนอง','haptic-on',True)
+    tap(text('เพลงพื้นหลัง','enabled-music'));tap(text('เสียงปุ่ม','enabled-sound'))
+    slider('ระดับเสียงเพลง','enabled-bgm',.23);slider('ระดับเสียงเอฟเฟกต์','enabled-sfx',.82)
+    for key in ('music_check','sound_check','music_slider','sound_slider'):assert_haptic(key,True,True)
+    toggle('การสั่นตอบสนอง','haptic-off',False)
+    tap(text('เพลงพื้นหลัง','disabled-music'));tap(text('เสียงปุ่ม','disabled-sound'))
+    slider('ระดับเสียงเพลง','disabled-bgm',.76);slider('ระดับเสียงเอฟเฟกต์','disabled-sfx',.25)
+    for key in ('music_check','sound_check','music_slider','sound_slider'):assert_haptic(key,False,False)
+    toggle('การสั่นตอบสนอง','haptic-restore',True)
+    close_settings('haptic-save',True);baseline=prefs()
+    open_settings('cancel')
+    tap(text('เพลงพื้นหลัง','cancel-music'));slider('ระดับเสียงเพลง','cancel-volume',.35)
+    close_settings('cancel');assert prefs()==baseline,'Cancel changed saved settings'
+    save('haptic-enabled-disabled.txt',log('GembladeHaptic'))
+    # Game Loading lifecycle, including gate and back navigation.
+    tap(byid('start_game','game-start'))
+    poll(lambda:b'capture_ready step=2' in log('GembladeGameLoad'),'game capture marker')
+    text('กำลังโหลดทรัพยากร...','game-before-home')
+    poll(lambda:b'frame=1 phase_ms=' in log('GembladeGameFx'),'game animation')
+    background_loading('GembladeGameFx',initial_extra,'กำลังโหลดทรัพยากร...','game')
+    acknowledge('game');tap(text('ตกลง','game-gate'));byid('start_game','game-return')
+    # Motion OFF: persisted; no loading or title motion scheduler logs on cold launch.
+    open_settings('motion-off');toggle('เอฟเฟกต์เคลื่อนไหว','motion-off-toggle',False);close_settings('motion-off-save',True)
+    assert prefs()['motion']=='false'
+    for w,h in ((864,1536),(1080,2340),(1080,2400)):
+        size=f'{w}x{h}';shell('wm','size',size);cold(*initial_extra)
+        poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),size+' initial capture')
+        text('กำลังโหลดทรัพยากร...',size+'-resource');shot(size+'-resource')
+        assert b'resumed phase_ms=' not in log('GembladeResourceFx'),size+' resource motion with off preference'
+        acknowledge('initial');byid('start_game',size+'-title');shot(size+'-title')
+        open_settings(size+'-settings');shot(size+'-settings')
+        for label in ('เพลงพื้นหลัง','เสียงปุ่ม','เอฟเฟกต์เคลื่อนไหว','การสั่นตอบสนอง','บันทึก','ยกเลิก'):text(label,size+'-settings-'+str(len(label)))
+        close_settings(size+'-settings-close')
+        tap(byid('game_info',size+'-info'));text('ปิด',size+'-info-close');shot(size+'-info');tap(text('ปิด',size+'-info-action'))
+        assert b'redraw_hz=' not in log('GembladeRender'),size+' title motion with off preference'
+        tap(byid('start_game',size+'-game-start'))
+        poll(lambda:b'capture_ready step=2' in log('GembladeGameLoad'),size+' game capture')
+        text('กำลังโหลดทรัพยากร...',size+'-game-loading');shot(size+'-game-loading')
+        assert b'resumed phase_ms=' not in log('GembladeGameFx'),size+' game motion with off preference'
+        acknowledge('game');n=text('ตกลง',size+'-gate');shot(size+'-gate')
+        tap(n);byid('start_game',size+'-title-return')
+        for tag in ('GembladeResourceFx','GembladeRender','GembladeGameFx'):save(size+'-'+tag+'.txt',log(tag))
+    # Retry both failure UIs, and return with Back (actual normal reload, no mock APK).
+    cold('--ez','test_initial_retry','true','--ez','test_game_retry','true')
+    text('โหลดทรัพยากรไม่สำเร็จ','resource-retry-heading');shot('resource-retry')
+    tap(text('ลองใหม่','resource-retry'));byid('start_game','resource-retry-return')
+    tap(byid('start_game','game-retry-start'));text('โหลดทรัพยากรไม่สำเร็จ','game-retry-heading');shot('game-retry')
+    tap(text('ลองใหม่','game-retry'));text('ตกลง','game-retry-gate')
+    assert_haptic('resource_retry',True,True);assert_haptic('game_retry',True,True)
+    shell('input','keyevent','KEYCODE_BACK');byid('start_game','back-from-game')
+    save('retry-haptic.txt',log('GembladeHaptic'))
+    events=adb('logcat','-b','events','-d');save('events.txt',events)
+    assert not any(PKG.encode() in l and (b'am_anr' in l or b'am_crash' in l) for l in events.splitlines()),'game crash or ANR'
+    (OUT/'SUPPLEMENTAL_QA_RESULT.txt').write_text('PASS: exact Build 56 APK; additional four enabled and disabled haptic controls; cancel preserves settings; resource/title/game background-resume; motion-off all three at 3 sizes; settings/info/loading/gate screenshots at 3 sizes; both retry views and Back. Not physical haptic or display FPS certification.\n')
+try: main()
+finally:
+    for name,args in [('final-logcat.txt',('logcat','-d')),('final-events.txt',('logcat','-b','events','-d'))]:
+        try: save(name,adb(*args))
+        except Exception: pass
+    try: shell('wm','size','reset')
+    except Exception: pass
