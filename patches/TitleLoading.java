@@ -35,7 +35,12 @@ final class TitleLoading extends FrameLayout {
         version.setBackground(new CrystalFrame(false,false));addView(version);if(gameMode)version.setVisibility(GONE);
         retry=new Button(c);retry.setText("ลองใหม่");retry.setAllCaps(false);
         retry.setTextColor(0xffffe6a0);retry.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        retry.setBackground(new CrystalFrame(false,true));retry.setVisibility(GONE);addView(retry);
+        retry.setBackgroundTintList(null);
+        retry.setBackground(new GateCrystal());retry.setStateListAnimator(null);
+        retry.setMinWidth(0);retry.setMinHeight(0);retry.setMinimumWidth(0);retry.setMinimumHeight(0);
+        retry.setPadding(0,0,0,0);retry.setGravity(Gravity.CENTER);retry.setIncludeFontPadding(false);
+        retry.setShadowLayer(1.6f,0,1.2f,0xff071536);
+        retry.setSoundEffectsEnabled(false);retry.setVisibility(GONE);addView(retry);
         setOnApplyWindowInsetsListener((v,in)->{
             if(Build.VERSION.SDK_INT>=30){android.graphics.Insets a=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());l=a.left;t=a.top;r=a.right;b=a.bottom;}
             else{l=in.getSystemWindowInsetLeft();t=in.getSystemWindowInsetTop();r=in.getSystemWindowInsetRight();b=in.getSystemWindowInsetBottom();
@@ -57,15 +62,15 @@ final class TitleLoading extends FrameLayout {
         // Bottom anchored to the safe scene edge; no overlap with cast or navigation.
         panel.set(fit.x()+60*s,fit.y()+1035*s+fit.extraY(),fit.x()+804*s,fit.y()+1405*s+fit.extraY());
         heading.setTextSize(TypedValue.COMPLEX_UNIT_PX,34*s);status.setTextSize(TypedValue.COMPLEX_UNIT_PX,22*s);
-        version.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*s);retry.setTextSize(TypedValue.COMPLEX_UNIT_PX,26*s);
+        version.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*s);retry.setTextSize(TypedValue.COMPLEX_UNIT_PX,28*s);
         measureAt(heading,area(.15f,.31f,.85f,.47f));measureAt(status,area(.14f,.46f,.86f,.62f));
-        measureAt(progress,area(.15f,.635f,.85f,.795f));measureAt(retry,area(.25f,.61f,.75f,.81f));measureAt(version,versionBounds());
+        measureAt(progress,area(.15f,.635f,.85f,.795f));measureAt(retry,area(.25f,.625f,.75f,.805f));measureAt(version,versionBounds());
     }
     private void measureAt(View v,RectF q){v.measure(MeasureSpec.makeMeasureSpec(Math.max(0,Math.round(q.right)-Math.round(q.left)),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(Math.max(0,Math.round(q.bottom)-Math.round(q.top)),MeasureSpec.EXACTLY));}
     private void place(View v,RectF q){v.layout(Math.round(q.left),Math.round(q.top),Math.round(q.right),Math.round(q.bottom));}
     @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
         place(heading,area(.15f,.31f,.85f,.47f));place(status,area(.14f,.46f,.86f,.62f));
-        place(progress,area(.15f,.635f,.85f,.795f));place(retry,area(.25f,.61f,.75f,.81f));place(version,versionBounds());
+        place(progress,area(.15f,.635f,.85f,.795f));place(retry,area(.25f,.625f,.75f,.805f));place(version,versionBounds());
     }
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
@@ -104,6 +109,81 @@ final class TitleLoading extends FrameLayout {
         status.setText("หน้าถัดไปยังไม่เปิดใช้งาน");
         progress.setVisibility(GONE);retry.setText("ตกลง");retry.setVisibility(VISIBLE);
         retry.setOnClickListener(v->close.run());
+        if(BuildConfig.DEBUG)((GateCrystal)retry.getBackground()).verifyRaster();
+    }
+    /** Compact action jewel: no oversized crest, no text baked into artwork. */
+    private static final class GateCrystal extends android.graphics.drawable.Drawable{
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int alpha=255;
+        private boolean pressed,enabled=true;
+        private static Path hex(float x,float y,float r,float b,float cut){
+            Path path=new Path();path.moveTo(x+cut,y);path.lineTo(r-cut,y);
+            path.lineTo(r,(y+b)*.5f);path.lineTo(r-cut,b);path.lineTo(x+cut,b);
+            path.lineTo(x,(y+b)*.5f);path.close();return path;
+        }
+        private void reset(){paint.setShader(null);paint.setColor(Color.WHITE);paint.setAlpha(alpha);paint.setStyle(Paint.Style.FILL);}
+        private void fill(Canvas c,Path shape,float top,float bottom,int... colors){
+            reset();paint.setShader(new LinearGradient(0,top,0,bottom,colors,null,Shader.TileMode.CLAMP));
+            c.drawPath(shape,paint);reset();
+        }
+        private void line(Canvas c,Path shape,int color,float width){
+            reset();paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(width);
+            paint.setColor(color);paint.setAlpha(alpha*Color.alpha(color)/255);c.drawPath(shape,paint);reset();
+        }
+        @Override public void draw(Canvas c){
+            Rect b=getBounds();float w=b.width(),h=b.height();if(w<8||h<8)return;
+            c.save();c.translate(b.left,b.top);
+            float inset=h*.10f,cut=h*.47f;
+            Path outer=hex(1,h*.045f,w-1,h*.955f,cut);
+            fill(c,outer,0,h,0xfffff6d3,0xffffcf65,0xff955411,0xffefbb57,0xffffe5a0,0xff84460d);
+            line(c,hex(inset*.48f,inset*.66f,w-inset*.48f,h-inset*.66f,cut*.94f),0xffffedb5,Math.max(1,h*.023f));
+            float l=inset*1.3f,t=inset*1.28f,r=w-l,bottom=h-t;
+            Path inner=hex(l,t,r,bottom,cut*.78f);
+            if(!enabled)fill(c,inner,t,bottom,0xff466079,0xff213650,0xff142437);
+            else if(pressed)fill(c,inner,t,bottom,0xff2bd8ff,0xff0864bc,0xff06235e,0xff138ed5,0xff44e8ff);
+            else fill(c,inner,t,bottom,0xffa4f7ff,0xff25bffd,0xff0858bf,0xff071e70,0xff0877d4,0xff5cefff);
+            c.save();c.clipPath(inner);
+            if(enabled){
+                float mid=(t+bottom)*.5f,facet=h*.61f;
+                Path f=new Path();f.moveTo(l,t);f.lineTo(l+facet,t);f.lineTo(l+facet*.62f,mid);f.lineTo(l,bottom);f.close();
+                Path g=new Path();g.moveTo(r,t);g.lineTo(r-facet,t);g.lineTo(r-facet*.62f,mid);g.lineTo(r,bottom);g.close();
+                reset();paint.setColor(0x776ef8ff);paint.setAlpha(alpha*119/255);c.drawPath(f,paint);c.drawPath(g,paint);
+            }
+            c.restore();line(c,inner,enabled?0xff90eaff:0xff8295a4,Math.max(1,h*.02f));
+            c.restore();reset();
+        }
+        @Override public boolean isStateful(){return true;}
+        @Override protected boolean onStateChange(int[] states){
+            boolean p=false,e=false;
+            for(int state:states){if(state==android.R.attr.state_pressed)p=true;if(state==android.R.attr.state_enabled)e=true;}
+            if(p==pressed&&e==enabled)return false;pressed=p;enabled=e;invalidateSelf();return true;
+        }
+        @Override public void setAlpha(int a){alpha=a;invalidateSelf();}
+        @Override public void setColorFilter(ColorFilter f){paint.setColorFilter(f);invalidateSelf();}
+        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+        void verifyRaster(){
+            GateCrystal sample=new GateCrystal();
+            Bitmap image=Bitmap.createBitmap(372,67,Bitmap.Config.ARGB_8888);
+            try{
+                sample.setBounds(0,0,372,67);sample.setState(new int[]{android.R.attr.state_enabled});
+                Canvas canvas=new Canvas(image);int[] first=new int[372*67],again=new int[first.length];
+                sample.draw(canvas);image.getPixels(first,0,372,0,0,372,67);
+                image.eraseColor(Color.TRANSPARENT);sample.draw(canvas);image.getPixels(again,0,372,0,0,372,67);
+                if(!java.util.Arrays.equals(first,again))throw new AssertionError("Gate crystal paint state leaked");
+                int gold=0,cyan=0;
+                for(int px:first){
+                    if(Color.alpha(px)<240)continue;
+                    int r=Color.red(px),g=Color.green(px),b=Color.blue(px);
+                    if(r>170&&g>95&&r-b>60)gold++;
+                    if(g>140&&b>175&&b-r>55)cyan++;
+                }
+                if(gold<300||cyan<300)throw new AssertionError("Gate crystal highlights missing");
+                sample.setState(new int[]{android.R.attr.state_enabled,android.R.attr.state_pressed});
+                image.eraseColor(Color.TRANSPARENT);sample.draw(canvas);image.getPixels(again,0,372,0,0,372,67);
+                if(java.util.Arrays.equals(first,again))throw new AssertionError("Gate pressed state missing");
+                android.util.Log.i("GembladeGateArt","PASS compact=372x67 gold="+gold+" cyan="+cyan+" repeat=equal pressed=distinct");
+            }finally{image.recycle();}
+        }
     }
     /** Debug-only regression test at the actual loading capture milestone. */
     void verifyProgressRaster(){progress.verifyRaster();}

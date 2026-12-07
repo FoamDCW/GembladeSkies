@@ -920,6 +920,19 @@ jobs:
               if path.endswith('.py'):compile(s,str(p),'exec')
               p.write_text(s,encoding='utf-8')
           PY
+      - name: Verify compact crystal confirmation button on Game Loading
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tools/emulator_check.py')
+          s=p.read_text(encoding='utf-8')
+          old,new=["    find_text('ตกลง','start-gate');shot('04-start-approval-gate');tap(find_text('ตกลง','gate-close'))","    confirm=find_text('ตกลง','start-gate')\n    assert confirm.get('clickable')=='true' and confirm.get('enabled')=='true', 'Gate confirmation not interactive'\n    l,t,r,b=map(int,re.findall(r'\\d+',confirm['bounds']))\n    # The existing panel remains the visual anchor; confirmation stays compact.\n    gate_tree=ui('04-gate-confirmation')\n    headings=[n.attrib for n in gate_tree.iter('node') if n.get('text')=='เตรียมฉากเรียบร้อย']\n    assert headings, 'Gate heading missing'\n    hl,ht,hr,hb=map(int,re.findall(r'\\d+',headings[0]['bounds']))\n    assert 0<r-l<hr-hl and 0<b-t<2*(hb-ht), 'Gate confirmation oversized'\n    assert abs((l+r)-(hl+hr))<=4 and t>hb, 'Gate confirmation not centered below heading'\n    art=adb('logcat','-d','-s','GembladeGateArt:I','*:S')\n    (OUT/'gate-art-log.txt').write_bytes(art)\n    rows=re.findall(rb'PASS compact=372x67 gold=(\\d+) cyan=(\\d+) repeat=equal pressed=distinct',art)\n    assert rows and all(int(g)>=300 and int(c)>=300 for g,c in rows)\n    shot('04-start-approval-gate');tap(confirm)\n    (OUT/'GATE_BUTTON_RESULT.txt').write_text('PASS: compact native confirmation, centered bounds, repeatable gold/cyan crystal raster and distinct pressed state; actual return tested by game loading flow.\\n',encoding='utf-8')"]
+          assert s.count(old)==1,'Unexpected gate button QA anchor'
+          s=s.replace(old,new)
+          compile(s,str(p),'exec')
+          p.write_text(s,encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
