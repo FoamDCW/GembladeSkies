@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp']
   workflow_dispatch:
 permissions:
   contents: read
@@ -403,6 +403,39 @@ jobs:
           s=s.replace(old,'setBackgroundTintList(null);setBackground(primary?new PremiumStartFrame(context):new CrystalFrame(false,true));')
           p.write_text(s,encoding='utf-8')
           print('Integrated original transparent WebP start-button artwork; native UI IDs and layout unchanged')
+          PY
+      - name: Integrate original premium secondary button frame
+        if: ${{ hashFiles('title-secondary-premium.webp') != '' }}
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, shutil, struct
+          art=Path('../../title-secondary-premium.webp')
+          data=art.read_bytes()
+          assert hashlib.sha256(data).hexdigest()=='0a2c84889264d6b28e6618e51e8ce5a41b5ab955679fd86cb33b529972b04166', 'Unexpected secondary artwork bytes'
+          assert data[:4]==b'RIFF' and data[8:12]==b'WEBP' and data[12:16]==b'VP8X'
+          assert data[20]&16, 'Secondary artwork must retain alpha'
+          assert int.from_bytes(data[24:27],'little')+1==954 and int.from_bytes(data[27:30],'little')+1==314
+          drawable=Path('app/src/main/res/drawable-nodpi')
+          shutil.copyfile(art,drawable/'title_secondary_premium.webp')
+          root=Path('app/src/main/java/com/gemblade/skies')
+          p=root/'PremiumStartFrame.java'
+          s=p.read_text(encoding='utf-8')
+          old='PremiumStartFrame(Context context){'
+          assert s.count(old)==1
+          s=s.replace(old,'PremiumStartFrame(Context context){this(context,R.drawable.title_start_premium);}\n    PremiumStartFrame(Context context,int artwork){')
+          old='context.getResources(),R.drawable.title_start_premium,opts'
+          assert s.count(old)==1
+          s=s.replace(old,'context.getResources(),artwork,opts')
+          p.write_text(s,encoding='utf-8')
+          p=root/'TitleButton.java'
+          s=p.read_text(encoding='utf-8')
+          old='setBackground(primary?new PremiumStartFrame(context):new CrystalFrame(false,true));'
+          assert s.count(old)==1
+          s=s.replace(old,'setBackground(new PremiumStartFrame(context,primary?R.drawable.title_start_premium:R.drawable.title_secondary_premium));')
+          p.write_text(s,encoding='utf-8')
+          print('Integrated original alpha WebP secondary frame; labels, icons, layout and touch behavior unchanged')
           PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
