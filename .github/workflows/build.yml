@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py', 'patches/check_static_cache_order.py', 'patches/generate_native_band.py', 'patches/MeshBudget.java', 'patches/SparseMesh.java', 'patches/TitleResources.java', 'patches/TitleLoading.java', 'patches/RendererMemo.java', 'patches/generate_loading_scenes.py', 'patches/DebugCapture.java', 'patches/GameLoadingAtmosphere.java', 'game-loading-reference.webp', 'patches/align_game_loading_scene.py', 'patches/SceneBands.java']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py', 'patches/check_static_cache_order.py', 'patches/generate_native_band.py', 'patches/MeshBudget.java', 'patches/SparseMesh.java', 'patches/TitleResources.java', 'patches/TitleLoading.java', 'patches/RendererMemo.java', 'patches/generate_loading_scenes.py', 'patches/DebugCapture.java', 'patches/GameLoadingAtmosphere.java', 'game-loading-reference.webp', 'patches/align_game_loading_scene.py', 'patches/SceneBands.java', 'patches/build56_interaction_motion.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -993,6 +993,8 @@ jobs:
               if path.endswith('.py'):compile(s,str(p),'exec')
               p.write_text(s,encoding='utf-8')
           PY
+      - name: Integrate Build 56 central haptics and adaptive loading motion
+        run: python3 patches/build56_interaction_motion.py source/GembladeSkies
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
