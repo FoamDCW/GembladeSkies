@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -584,6 +584,41 @@ jobs:
           assert s.count(old)==1
           s=s.replace(old,old+'\n            var settings=f.map(TitleLayout.SETTINGS);\n            require(Math.round(settings.top())==Math.round(info.top()),"secondary top alignment");\n            require(Math.round(settings.bottom())==Math.round(info.bottom()),"secondary bottom alignment");\n            require(Math.abs((Math.round(settings.right())-Math.round(settings.left()))-(Math.round(info.right())-Math.round(info.left())))<=1,"secondary width rounding");\n            checks+=3;')
           p.write_text(s,encoding='utf-8')
+          PY
+      - name: Integrate original title audio haptics and crystal dialogs
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          root=Path('app/src/main/java/com/gemblade/skies')
+          for name in ('TitleAudio.java','MainActivity.java'):
+              shutil.copyfile('../../patches/'+name,root/name)
+          shutil.copyfile('../../patches/generate_title_audio.py','tools/generate_title_audio.py')
+          p=Path('tools/emulator_check.py')
+          s=p.read_text(encoding='utf-8')
+          anchor="    toggle=find_text('เอฟเฟกต์เคลื่อนไหว','motion-before')"
+          assert s.count(anchor)==1
+          s=s.replace(anchor,"    assert find_text('เพลงพื้นหลัง','music-before').get('checked')=='true'\n    assert find_text('เสียงปุ่ม','sound-before').get('checked')=='true'\n    haptic=find_text('การสั่นตอบสนอง','haptic-before')\n    assert haptic.get('checked')=='true'\n    tap(haptic)\n    assert find_text('การสั่นตอบสนอง','haptic-off').get('checked')=='false'\n"+anchor)
+          anchor="    assert any(n.get('name')=='motion' and n.get('value')=='false' for n in ET.fromstring(data).iter('boolean')), 'Motion setting was not persisted to disk'"
+          assert s.count(anchor)==1
+          s=s.replace(anchor,anchor+"\n    assert any(n.get('name')=='haptic' and n.get('value')=='false' for n in ET.fromstring(data).iter('boolean')), 'Haptic preference not persisted'\n    assert any(n.get('name')=='music_volume' and n.get('value')=='55' for n in ET.fromstring(data).iter('int'))\n    assert any(n.get('name')=='sound_volume' and n.get('value')=='65' for n in ET.fromstring(data).iter('int'))")
+          anchor="    assert find_text('เอฟเฟกต์เคลื่อนไหว','motion-after-relaunch').get('checked')=='false'"
+          assert s.count(anchor)==1
+          s=s.replace(anchor,anchor+"\n    assert find_text('การสั่นตอบสนอง','haptic-after-relaunch').get('checked')=='false'")
+          compile(s,str(p),'exec')
+          p.write_text(s,encoding='utf-8')
+          PY
+          python3 tools/generate_title_audio.py app/src/main/assets
+          python3 - <<'PY'
+          import wave
+          from pathlib import Path
+          for name,length in [('title_bgm.wav',32),('tap.wav',.16),('crystal.wav',.7)]:
+              p=Path('app/src/main/assets')/name
+              with wave.open(str(p)) as w:
+                  assert w.getnchannels()==1 and w.getsampwidth()==2 and w.getframerate()==22050
+                  assert abs(w.getnframes()/w.getframerate()-length)<.001
+          print('Original offline audio assets verified')
           PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
