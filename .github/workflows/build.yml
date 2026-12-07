@@ -528,6 +528,27 @@ jobs:
           assert t.count(old)==1
           test.write_text(t.replace(old,old+'\n'+ 'javac --release 17 -d "$OUT" app/src/main/java/com/gemblade/skies/CastMotion.java\njava -cp "$OUT" com.gemblade.skies.CastMotion'),encoding='utf-8')
           PY
+      - name: Remove leading button icons and center native title labels
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('app/src/main/java/com/gemblade/skies')
+          p=root/'TitleButton.java'
+          s=p.read_text(encoding='utf-8')
+          old='setPadding(icon==0?0:Math.round(52*scale),0,0,0);'
+          assert s.count(old)==1
+          s=s.replace(old,'setPadding(0,0,0,0);')
+          p.write_text(s,encoding='utf-8')
+          p=root/'TitleRoot.java'
+          s=p.read_text(encoding='utf-8')
+          for old,new in [('new TitleButton(c,"ตั้งค่า",false,1)','new TitleButton(c,"ตั้งค่า",false,0)'),('new TitleButton(c,"ข้อมูลเกม",false,2)','new TitleButton(c,"ข้อมูลเกม",false,0)')]:
+              assert s.count(old)==1
+              s=s.replace(old,new)
+          assert s.count('new TitleButton(c,')==3
+          p.write_text(s,encoding='utf-8')
+          print('All title button labels centered without leading icons; original frames and touch targets retained.')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
