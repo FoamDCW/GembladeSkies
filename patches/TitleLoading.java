@@ -56,13 +56,13 @@ final class TitleLoading extends FrameLayout {
         heading.setTextSize(TypedValue.COMPLEX_UNIT_PX,34*s);status.setTextSize(TypedValue.COMPLEX_UNIT_PX,22*s);
         version.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*s);retry.setTextSize(TypedValue.COMPLEX_UNIT_PX,26*s);
         measureAt(heading,area(.15f,.31f,.85f,.47f));measureAt(status,area(.14f,.46f,.86f,.62f));
-        measureAt(progress,area(.12f,.63f,.88f,.80f));measureAt(retry,area(.25f,.61f,.75f,.81f));measureAt(version,versionBounds());
+        measureAt(progress,area(.15f,.635f,.85f,.795f));measureAt(retry,area(.25f,.61f,.75f,.81f));measureAt(version,versionBounds());
     }
     private void measureAt(View v,RectF q){v.measure(MeasureSpec.makeMeasureSpec(Math.max(0,Math.round(q.right)-Math.round(q.left)),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(Math.max(0,Math.round(q.bottom)-Math.round(q.top)),MeasureSpec.EXACTLY));}
     private void place(View v,RectF q){v.layout(Math.round(q.left),Math.round(q.top),Math.round(q.right),Math.round(q.bottom));}
     @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
         place(heading,area(.15f,.31f,.85f,.47f));place(status,area(.14f,.46f,.86f,.62f));
-        place(progress,area(.12f,.63f,.88f,.80f));place(retry,area(.25f,.61f,.75f,.81f));place(version,versionBounds());
+        place(progress,area(.15f,.635f,.85f,.795f));place(retry,area(.25f,.61f,.75f,.81f));place(version,versionBounds());
     }
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
@@ -92,27 +92,87 @@ final class TitleLoading extends FrameLayout {
         failed=true;heading.setText("โหลดทรัพยากรไม่สำเร็จ");status.setText("กรุณาลองใหม่");
         progress.setVisibility(GONE);retry.setVisibility(VISIBLE);retry.setOnClickListener(v->again.run());
     }
+    /** Debug-only regression test at the actual loading capture milestone. */
+    void verifyProgressRaster(){progress.verifyRaster();}
     /** Native progress semantics with original blue crystal and gold bevel geometry. */
     private static final class CrystalProgress extends ProgressBar{
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         CrystalProgress(Context c){super(c,null,android.R.attr.progressBarStyleHorizontal);setIndeterminate(false);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);}
-        private Path hex(float l,float t,float r,float b,float cut){Path a=new Path();a.moveTo(l+cut,t);a.lineTo(r-cut,t);a.lineTo(r,(t+b)/2);a.lineTo(r-cut,b);a.lineTo(l+cut,b);a.lineTo(l,(t+b)/2);a.close();return a;}
-        private void fill(Canvas c,Path path,float top,float bottom,int... colors){p.setShader(new LinearGradient(0,top,0,bottom,colors,null,Shader.TileMode.CLAMP));c.drawPath(path,p);p.setShader(null);}
+        private Path hex(float l,float t,float r,float b,float cut){
+            Path a=new Path();a.moveTo(l+cut,t);a.lineTo(r-cut,t);a.lineTo(r,(t+b)/2);
+            a.lineTo(r-cut,b);a.lineTo(l+cut,b);a.lineTo(l,(t+b)/2);a.close();return a;
+        }
+        private void opaque(){
+            p.setShader(null);p.setColor(Color.WHITE);p.setAlpha(255);p.setStyle(Paint.Style.FILL);
+        }
+        private void fill(Canvas c,Path path,float top,float bottom,int... colors){
+            // A shader is modulated by Paint alpha. Never inherit translucent facet alpha.
+            opaque();p.setShader(new LinearGradient(0,top,0,bottom,colors,null,Shader.TileMode.CLAMP));
+            c.drawPath(path,p);opaque();
+        }
+        private void outline(Canvas c,Path path,int color,float width){
+            opaque();p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(width);p.setColor(color);
+            c.drawPath(path,p);opaque();
+        }
         @Override protected synchronized void onDraw(Canvas c){
-            float w=getWidth(),h=getHeight();if(w<2||h<2)return;
-            float edge=Math.max(1,h*.075f),cut=h*.48f;
-            fill(c,hex(0,0,w,h,cut),0,h,0xfffff6c5,0xffe8b34b,0xff87500e,0xfff7d67e,0xff9b5a13);
-            Path track=hex(edge,edge,w-edge,h-edge,cut*.86f);
-            fill(c,track,edge,h-edge,0xff061938,0xff0c3a83,0xff061840);
-            float x0=edge*2,x1=w-edge*2,y0=edge*2,y1=h-edge*2;
-            float end=x0+(x1-x0)*getProgress()/Math.max(1f,getMax());
+            drawCrystal(c,getWidth(),getHeight(),getProgress()/Math.max(1f,getMax()));
+        }
+        private void drawCrystal(Canvas c,float w,float h,float fraction){
+            if(w<2||h<2)return;
+            opaque();
+            float edge=Math.max(1,h*.085f),cut=h*.49f;
+            Path shadow=hex(0,h*.055f,w,h,cut);
+            p.setColor(0xc507122d);c.drawPath(shadow,p);opaque();
+            Path outer=hex(.8f,.8f,w-.8f,h*.94f,cut);
+            fill(c,outer,0,h*.94f,0xfffffbe0,0xffffdd88,0xff9a5c15,0xffe6ad4a,0xffffedaf,0xff88500e);
+            Path bevel=hex(edge*.62f,edge*.60f,w-edge*.62f,h*.94f-edge*.60f,cut*.94f);
+            outline(c,bevel,0xffffe9a5,Math.max(1,h*.026f));
+            float top=edge*1.42f,bottom=h*.94f-edge*1.42f,left=edge*1.38f,right=w-edge*1.38f;
+            Path track=hex(left,top,right,bottom,cut*.76f);
+            fill(c,track,top,bottom,0xff061430,0xff0c4b93,0xff09265e,0xff071a43);
+            outline(c,track,0xff3d83bd,Math.max(1,h*.018f));
+            float x0=left+edge*.65f,x1=right-edge*.65f,y0=top+edge*.40f,y1=bottom-edge*.40f;
+            float end=x0+(x1-x0)*Math.max(0,Math.min(1,fraction));
             if(end>x0){
                 c.save();c.clipPath(track);
-                Path gem=hex(x0,y0,end,y1,Math.min(h*.29f,(end-x0)*.49f));
-                fill(c,gem,y0,y1,0xffd6ffff,0xff42f1ff,0xff00a3eb,0xff0070d3,0xff70f8ff);
-                c.clipPath(gem);p.setColor(0x65d6ffff);c.drawRect(x0,y0,end,y0+(y1-y0)*.23f,p);
-                p.setColor(0x44003991);c.drawRect(x0,y0+(y1-y0)*.72f,end,y1,p);c.restore();
+                float gemCut=Math.min((y1-y0)*.51f,(end-x0)*.49f);
+                Path gem=hex(x0,y0,end,y1,gemCut);
+                // A luminous inner jewel against a fully opaque dark track.
+                fill(c,gem,y0,y1,0xffe1ffff,0xff36f6ff,0xff05c6f7,0xff007bdb,0xff20d6ff,0xffa2ffff);
+                c.save();c.clipPath(gem);
+                float mid=(y0+y1)*.5f;
+                p.setColor(0x4ce1ffff);c.drawRect(x0,y0,end,y0+(y1-y0)*.24f,p);
+                Path facet=new Path();facet.moveTo(end-gemCut,y0);facet.lineTo(end,mid);facet.lineTo(end-gemCut,y1);facet.lineTo(end-gemCut*1.7f,mid);facet.close();
+                p.setColor(0x77a5ffff);c.drawPath(facet,p);
+                Path base=new Path();base.moveTo(x0+gemCut,y1);base.lineTo(end-gemCut,y1);base.lineTo(end-gemCut*1.7f,mid);base.lineTo(x0+gemCut*1.7f,mid);base.close();
+                p.setColor(0x33004aa0);c.drawPath(base,p);c.restore();
+                outline(c,gem,0xffa9faff,Math.max(1,h*.024f));c.restore();
             }
+            opaque();
+        }
+        void verifyRaster(){
+            if(!BuildConfig.DEBUG)return;
+            final int w=640,h=72;Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            try{
+                Canvas c=new Canvas(b);
+                int[] first=new int[w*h],second=new int[w*h];
+                for(float fraction:new float[]{0f,1f/27f,18f/27f,1f}){
+                    b.eraseColor(0xff27164f);drawCrystal(c,w,h,fraction);b.getPixels(first,0,w,0,0,w,h);
+                    b.eraseColor(0xff27164f);drawCrystal(c,w,h,fraction);b.getPixels(second,0,w,0,0,w,h);
+                    if(!java.util.Arrays.equals(first,second))throw new AssertionError("Loading paint state leaked");
+                    int cyan=0,gold=0;
+                    for(int y=8;y<h-8;y++)for(int x=45;x<w-45;x++){
+                        int pixel=first[y*w+x],r=Color.red(pixel),g=Color.green(pixel),blue=Color.blue(pixel);
+                        if(g>145&&blue>180&&blue-r>60)cyan++;
+                        if(r>180&&g>100&&r-blue>65)gold++;
+                    }
+                    if(fraction==0&&cyan>100)throw new AssertionError("Empty bar contains fill");
+                    if(fraction==18f/27f&&cyan<6000)throw new AssertionError("Crystal fill too dim");
+                    if(fraction==1&&cyan<10000)throw new AssertionError("Full bar too dim");
+                    if(gold<500)throw new AssertionError("Gold bevel too dim");
+                    android.util.Log.i("GembladeLoadingArt","fraction="+fraction+" cyan="+cyan+" gold="+gold+" repeat=equal");
+                }
+            }finally{b.recycle();}
         }
     }
 }

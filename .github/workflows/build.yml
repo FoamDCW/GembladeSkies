@@ -891,6 +891,19 @@ jobs:
           compile(s,str(p),'exec')
           p.write_text(s,encoding='utf-8')
           PY
+      - name: Verify opaque crystal loading bar and repeat-render stability
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for path,old,new in [["app/src/main/java/com/gemblade/skies/MainActivity.java","if(captureLoading&&done==18)android.util.Log.i(\"GembladeLoad\",\"capture_ready step=18\");","if(captureLoading&&done==18){loading.verifyProgressRaster();android.util.Log.i(\"GembladeLoad\",\"capture_ready step=18\");}"],["tools/emulator_check.py","        (OUT/'LOADING_UI_RESULT.txt').write_text(","        art=adb('logcat','-d','-s','GembladeLoadingArt:I','*:S')\n        (OUT/'loading-art-log.txt').write_bytes(art)\n        rows=re.findall(rb'fraction=([\\d.]+) cyan=(\\d+) gold=(\\d+) repeat=equal',art)\n        assert len(rows)==4, 'Missing repeated crystal raster evidence'\n        assert [round(float(f)*27) for f,c,g in rows]==[0,1,18,27]\n        assert all(int(g)>=500 for f,c,g in rows)\n        assert int(rows[0][1])<=100 and int(rows[2][1])>=6000 and int(rows[3][1])>=10000\n        (OUT/'LOADING_ART_RESULT.txt').write_text('PASS: repeated identical crystal progress raster at 0/1/18/27 completed steps; opaque cyan fill and gold bevel pixel counts verified. Visual comparison separate.\\n',encoding='utf-8')\n        (OUT/'LOADING_UI_RESULT.txt').write_text("]]:
+              p=Path(path)
+              s=p.read_text(encoding='utf-8')
+              assert s.count(old)==1, 'Unexpected crystal progress QA anchor '+path
+              s=s.replace(old,new)
+              if path.endswith('.py'):compile(s,str(p),'exec')
+              p.write_text(s,encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
