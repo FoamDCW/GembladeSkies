@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', '.github/workflows/build.yml']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp']
   workflow_dispatch:
 permissions:
   contents: read
@@ -380,6 +380,29 @@ jobs:
           s=s.replace(anchor,anchor+'\n'+block)
           compile(s,str(p),'exec')
           p.write_text(s,encoding='utf-8')
+          PY
+      - name: Integrate independently created premium start button artwork
+        if: ${{ hashFiles('title-start-premium.webp') != '' }}
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, shutil
+          art=Path('../../title-start-premium.webp')
+          expected='1e41c7523943d7dc19332ab70eecf288c1ace35e74f56541a76cb9c769f0fdd0'
+          assert hashlib.sha256(art.read_bytes()).hexdigest()==expected, 'Unexpected premium start asset bytes'
+          drawable=Path('app/src/main/res/drawable-nodpi')
+          drawable.mkdir(parents=True,exist_ok=True)
+          shutil.copyfile(art,drawable/'title_start_premium.webp')
+          src=Path('app/src/main/java/com/gemblade/skies')
+          (src/'PremiumStartFrame.java').write_text("package com.gemblade.skies;\n\nimport android.content.Context;\nimport android.graphics.*;\nimport android.graphics.drawable.Drawable;\n\n/** Original independently authored crystal artwork; text and touch remain native. */\nfinal class PremiumStartFrame extends Drawable {\n    private final Bitmap bitmap;\n    private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);\n    private final RectF target=new RectF();\n    private final ColorFilter pressed=new ColorMatrixColorFilter(new float[]{\n        .78f,0,0,0,0, 0,.78f,0,0,0, 0,0,.86f,0,0, 0,0,0,1,0});\n    private final ColorFilter selected=new ColorMatrixColorFilter(new float[]{\n        1.10f,0,0,0,0, 0,1.10f,0,0,0, 0,0,1.12f,0,0, 0,0,0,1,0});\n    private final ColorFilter disabled;\n    PremiumStartFrame(Context context){\n        BitmapFactory.Options opts=new BitmapFactory.Options();\n        opts.inScaled=false;\n        bitmap=BitmapFactory.decodeResource(context.getResources(),R.drawable.title_start_premium,opts);\n        if(bitmap==null)throw new IllegalStateException(\"Premium start artwork missing\");\n        ColorMatrix matrix=new ColorMatrix();\n        matrix.setSaturation(.25f);\n        matrix.postConcat(new ColorMatrix(new float[]{.65f,0,0,0,0, 0,.65f,0,0,0, 0,0,.65f,0,0, 0,0,0,1,0}));\n        disabled=new ColorMatrixColorFilter(matrix);\n    }\n    @Override protected void onBoundsChange(Rect bounds){\n        float scale=Math.min(bounds.width()/(float)bitmap.getWidth(),bounds.height()/(float)bitmap.getHeight());\n        float w=bitmap.getWidth()*scale,h=bitmap.getHeight()*scale;\n        target.set(bounds.exactCenterX()-w/2,bounds.exactCenterY()-h/2,bounds.exactCenterX()+w/2,bounds.exactCenterY()+h/2);\n    }\n    @Override public void draw(Canvas canvas){canvas.drawBitmap(bitmap,null,target,paint);}\n    @Override public boolean isStateful(){return true;}\n    @Override protected boolean onStateChange(int[] states){\n        boolean enabled=false,down=false,chosen=false;\n        for(int state:states){\n            if(state==android.R.attr.state_enabled)enabled=true;\n            if(state==android.R.attr.state_pressed)down=true;\n            if(state==android.R.attr.state_selected)chosen=true;\n        }\n        ColorFilter next=!enabled?disabled:down?pressed:chosen?selected:null;\n        if(paint.getColorFilter()==next)return false;\n        paint.setColorFilter(next);invalidateSelf();return true;\n    }\n    @Override public void setAlpha(int alpha){paint.setAlpha(alpha);invalidateSelf();}\n    @Override public void setColorFilter(ColorFilter filter){paint.setColorFilter(filter);invalidateSelf();}\n    @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}\n}\n",encoding='utf-8')
+          p=src/'TitleButton.java'
+          s=p.read_text(encoding='utf-8')
+          old='setBackground(new CrystalFrame(primary,true));'
+          assert s.count(old)==1, 'Unexpected TitleButton implementation'
+          s=s.replace(old,'setBackgroundTintList(null);setBackground(primary?new PremiumStartFrame(context):new CrystalFrame(false,true));')
+          p.write_text(s,encoding='utf-8')
+          print('Integrated original transparent WebP start-button artwork; native UI IDs and layout unchanged')
           PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
