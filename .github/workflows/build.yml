@@ -528,7 +528,7 @@ jobs:
           assert t.count(old)==1
           test.write_text(t.replace(old,old+'\n'+ 'javac --release 17 -d "$OUT" app/src/main/java/com/gemblade/skies/CastMotion.java\njava -cp "$OUT" com.gemblade.skies.CastMotion'),encoding='utf-8')
           PY
-      - name: Integrate version-badge Typeface and gold vector menu icons
+      - name: Integrate centered text-only version-badge typography
         working-directory: source/GembladeSkies
         run: |
           python3 - <<'PY'
@@ -538,14 +538,17 @@ jobs:
           shutil.copyfile('../../patches/TitleButton.java',root/'TitleButton.java')
           p=root/'TitleRoot.java'
           s=p.read_text(encoding='utf-8')
-          old='new TitleButton(c,"เริ่มเกม",true,0)'
-          assert s.count(old)==1
-          s=s.replace(old,'new TitleButton(c,"เริ่มเกม",true,3)')
-          assert s.count('new TitleButton(c,"ตั้งค่า",false,1)')==1
-          assert s.count('new TitleButton(c,"ข้อมูลเกม",false,2)')==1
-          p.write_text(s,encoding='utf-8')
+          for old,new in [('new TitleButton(c,"เริ่มเกม",true,0)','new TitleButton(c,"เริ่มเกม",true)'),('new TitleButton(c,"ตั้งค่า",false,1)','new TitleButton(c,"ตั้งค่า",false)'),('new TitleButton(c,"ข้อมูลเกม",false,2)','new TitleButton(c,"ข้อมูลเกม",false)')]:
+              assert s.count(old)==1, 'Unexpected title button constructor'
+              s=s.replace(old,new)
+          assert s.count('new TitleButton(c,')==3
           assert 'version.setTypeface(Typeface.DEFAULT,Typeface.BOLD)' in s, 'Version badge Typeface changed'
-          print('Version badge and title buttons use Android DEFAULT Bold; gold icons and native touch targets retained.')
+          p.write_text(s,encoding='utf-8')
+          label=(root/'TitleButton.java').read_text(encoding='utf-8')
+          assert 'Typeface.create(Typeface.DEFAULT,Typeface.BOLD)' in label
+          assert 'scale*(primary?size*74f/82f:34f)' in label
+          assert all(x not in label for x in ('drawIcon(', 'buildIcon(', 'iconSize', 'iconPaint'))
+          print('Text-only Thai gold labels: 74/34/34 reference px, centered visible ink; native IDs and touch targets unchanged.')
           PY
       - name: Recover identified Pixel Launcher ANR without masking game failures
         working-directory: source/GembladeSkies
