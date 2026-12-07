@@ -13,6 +13,7 @@ final class TitleResources {
     private final SparseArray<Bitmap> images=new SparseArray<>();
     final SparseMesh[] sparse=new SparseMesh[7];
     FairyLayer fairy;
+    long captureWaitMs;
     private static final int[] SPRITES={R.drawable.title_cast_1_sprite,R.drawable.title_cast_2_sprite,R.drawable.title_cast_3_sprite,R.drawable.title_cast_4_sprite,R.drawable.title_cast_5_sprite,R.drawable.title_cast_6_sprite};
     private static final int[] PLATES={R.drawable.title_cast_1_clean,R.drawable.title_cast_2_clean,R.drawable.title_cast_3_clean,R.drawable.title_cast_4_clean,R.drawable.title_cast_5_clean,R.drawable.title_cast_6_clean};
     private static void check() throws InterruptedException {if(Thread.currentThread().isInterrupted())throw new InterruptedException();}
@@ -33,7 +34,7 @@ final class TitleResources {
             out.images.put(id,b);progress.step(++done,done==18?"เตรียมภาพและฉากแล้ว":"กำลังเตรียมภาพและฉาก");
             if(done==3)preview.ready(out.image(R.drawable.title_cast_scene),out.image(R.drawable.title_logo),out.image(R.drawable.title_start_premium));
             // Explicit debug screenshot capture only; real 18/27 milestone, no normal-launch wait.
-            if(done==18&&captureLoading)Thread.sleep(7000);
+            if(done==18&&captureLoading)out.captureWaitMs=DebugCapture.await(context,"initial");
         }
         check();
         out.fairy=new FairyLayer(out.image(R.drawable.title_fairy_sprite),memo);

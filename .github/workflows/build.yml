@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py', 'patches/check_static_cache_order.py', 'patches/generate_native_band.py', 'patches/MeshBudget.java', 'patches/SparseMesh.java', 'patches/TitleResources.java', 'patches/TitleLoading.java', 'patches/RendererMemo.java', 'patches/generate_loading_scenes.py']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py', 'patches/check_static_cache_order.py', 'patches/generate_native_band.py', 'patches/MeshBudget.java', 'patches/SparseMesh.java', 'patches/TitleResources.java', 'patches/TitleLoading.java', 'patches/RendererMemo.java', 'patches/generate_loading_scenes.py', 'patches/DebugCapture.java']
   workflow_dispatch:
 permissions:
   contents: read
@@ -932,6 +932,21 @@ jobs:
           s=s.replace(old,new)
           compile(s,str(p),'exec')
           p.write_text(s,encoding='utf-8')
+          PY
+      - name: Synchronize emulator loading screenshots with bounded debug acknowledgement
+        working-directory: source/GembladeSkies
+        run: |
+          cp ../../patches/DebugCapture.java app/src/main/java/com/gemblade/skies/DebugCapture.java
+          python3 - <<'PY'
+          from pathlib import Path
+          for path,changes in [["app/src/main/java/com/gemblade/skies/MainActivity.java",[["android.os.SystemClock.elapsedRealtime()-loadStart>20000","android.os.SystemClock.elapsedRealtime()-loadStart-prepared.captureWaitMs>20000"],["if(capture)Thread.sleep(7000);","if(capture)DebugCapture.await(getApplicationContext(),\"game\");"]]],["tools/emulator_check.py",[["    if capture:args+=['--ez','capture_loading','true']","    if capture:\n        shell('run-as',PKG,'mkdir','-p','files')\n        shell('run-as',PKG,'rm','-f','files/capture_initial_done')\n        args+=['--ez','capture_loading','true']"],["        (OUT/'LOADING_UI_RESULT.txt').write_text(","        shell('run-as',PKG,'touch','files/capture_initial_done')\n        (OUT/'LOADING_UI_RESULT.txt').write_text("],["    tap(find_id('start_game'))\n    for _ in range(40):","    shell('run-as',PKG,'mkdir','-p','files')\n    shell('run-as',PKG,'rm','-f','files/capture_game_done')\n    tap(find_id('start_game'))\n    for _ in range(40):"],["    confirm=find_text('ตกลง','start-gate')","    shell('run-as',PKG,'touch','files/capture_game_done')\n    confirm=find_text('ตกลง','start-gate')"],["            assert 0<int(elapsed)<30000, 'Loading exceeded observed test bound'","            assert 0<int(elapsed)<(90000 if ready==0 else 30000), 'Loading exceeded observed test bound'"],["    assert ready>=4, 'Missing cold-start loader evidence'","    assert ready>=4, 'Missing cold-start loader evidence'\n    capture_log=adb('logcat','-d','-s','GembladeCapture:I','*:S')\n    (OUT/'capture-handshake-log.txt').write_bytes(capture_log)\n    released=re.findall(rb'released stage=(initial|game) wait_ms=(\\d+)',capture_log)\n    assert sorted(stage for stage,ms in released)==[b'game',b'initial'], 'Expected two capture acknowledgements'\n    assert all(0<=int(ms)<60000 for stage,ms in released), 'Capture wait exceeded bound'\n    (OUT/'CAPTURE_HANDSHAKE_RESULT.txt').write_text('PASS: both debug-only captures acknowledged after strict UI assertions; bounded worker waits and no fixed production delay.\\n',encoding='utf-8')"]]]]:
+              p=Path(path)
+              s=p.read_text(encoding='utf-8')
+              for old,new in changes:
+                  assert s.count(old)==1, 'Unexpected capture handshake anchor '+path+': '+old
+                  s=s.replace(old,new)
+              if path.endswith('.py'):compile(s,str(p),'exec')
+              p.write_text(s,encoding='utf-8')
           PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
