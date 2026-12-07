@@ -15,14 +15,14 @@ final class SparseMesh {
     private final float[] tex;
     private final Paint indexedPaint;
     private short[] selected;
+    private static final long TRIAL_NS=250_000_000L;
+    private static final float[] POSES={0f,.31f,1.27f};
+    private static final float[] SCALES={1f,1.25f,1.5f};
     SparseMesh(int kind,Bitmap image,int nx,int ny,float[] grid,Evaluator evaluator){
         this.kind=kind;this.image=image;this.nx=nx;this.ny=ny;full=2*nx*ny;
         int w=image.getWidth(),h=image.getHeight();
         tex=new float[grid.length];
-        for(int y=0;y<=ny;y++)for(int x=0;x<=nx;x++){
-            int k=2*(y*(nx+1)+x);
-            tex[k]=w*x/(float)nx;tex[k+1]=h*y/(float)ny;
-        }
+        setTextureCoordinates(false);
         indexedPaint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         indexedPaint.setShader(new BitmapShader(image,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP));
         int[] pixels=new int[w*h];image.getPixels(pixels,0,w,0,0,w,h);
@@ -42,23 +42,99 @@ final class SparseMesh {
         candidate=n/3;
         String reason="insufficient_saving";
         if(candidate>0&&candidate*100<=full*85){
-            long deadline=SystemClock.elapsedRealtimeNanos()+150_000_000L;
+            long start=SystemClock.elapsedRealtimeNanos(),deadline=start+TRIAL_NS;
             try{
                 short[] first=Arrays.copyOf(a,n),second=Arrays.copyOf(b,n);
-                if(matches(first,grid,evaluator,deadline)){selected=first;reason="pixel_match";}
-                else if(matches(second,grid,evaluator,deadline)){selected=second;reason="pixel_match";}
-                else reason="pixel_mismatch_or_budget";
+                reason="pixel_mismatch_or_budget";
+                search:
+                for(int mode=0;mode<2;mode++){
+                    setTextureCoordinates(mode==1);
+                    for(short[] indices:new short[][]{first,second}){
+                        if(SystemClock.elapsedRealtimeNanos()>=deadline)break search;
+                        if(!matches(indices,grid,evaluator,deadline))continue;
+                        reason="benchmark_rejected";
+                        if(faster(indices,grid,evaluator,deadline)){
+                            selected=indices;reason="pixel_match";break search;
+                        }
+                        // Exact raster match but not measurably faster: avoid further startup cost.
+                        break search;
+                    }
+                }
             }catch(RuntimeException|OutOfMemoryError e){selected=null;reason="validation_fallback";}
+            Log.i("GembladeSparseBench","patch="+kind+" trial_ms="+((SystemClock.elapsedRealtimeNanos()-start)/1_000_000L)+" selected="+(selected!=null));
         }
         Log.i("GembladeSparse","patch="+kind+" full="+full+" candidate="+candidate+" selected="+triangles()+" reason="+reason);
     }
+    private void setTextureCoordinates(boolean stepFirst){
+        int w=image.getWidth(),h=image.getHeight();
+        float dx=w/(float)nx,dy=h/(float)ny;
+        for(int y=0;y<=ny;y++)for(int x=0;x<=nx;x++){
+            int k=2*(y*(nx+1)+x);
+            tex[k]=stepFirst?x*dx:w*x/(float)nx;
+            tex[k+1]=stepFirst?y*dy:h*y/(float)ny;
+        }
+    }
     int triangles(){return selected==null?full:selected.length/3;}
+    /** Paired offscreen software raster comparison, same texture/poses/scale/canvas.
+     * Alternate measurement order to reduce warm-up bias. A slow or inconclusive
+     * candidate remains disabled. Timing is local CPU raster cost, not display FPS.
+     */
+    private boolean faster(short[] indices,float[] grid,Evaluator evaluator,long deadline){
+        Bitmap target=null;
+        try{
+            int w=(int)Math.ceil((image.getWidth()+32)*1.5),h=(int)Math.ceil((image.getHeight()+32)*1.5);
+            if(SystemClock.elapsedRealtimeNanos()>=deadline)return false;
+            target=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            target.setDensity(Bitmap.DENSITY_NONE);
+            Canvas canvas=new Canvas(target);
+            Paint reference=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+            float[][] poses=new float[POSES.length][grid.length];
+            for(int i=0;i<POSES.length;i++)evaluator.evaluate(POSES[i],poses[i]);
+            boolean accepted=true;
+            for(float scale:new float[]{1.25f,1.5f}){
+                canvas.save();
+                canvas.scale(scale,scale);canvas.translate(16-grid[0],16-grid[1]);
+                for(int i=0;i<2;i++){
+                    target.eraseColor(0xff17324e);canvas.drawBitmapMesh(image,nx,ny,poses[i],0,null,0,reference);
+                    target.eraseColor(0xff17324e);indexed(canvas,poses[i],indices);
+                }
+                for(int round=0;round<2;round++){
+                    long baseline,trial;
+                    if(round==0){
+                        baseline=batch(canvas,target,poses,indices,reference,false,deadline);
+                        trial=batch(canvas,target,poses,indices,reference,true,deadline);
+                    }else{
+                        trial=batch(canvas,target,poses,indices,reference,true,deadline);
+                        baseline=batch(canvas,target,poses,indices,reference,false,deadline);
+                    }
+                    if(baseline<=0||trial<=0){canvas.restore();return false;}
+                    boolean pass=trial<=baseline*.90;
+                    Log.i("GembladeSparseBench","patch="+kind+" scale="+scale+" round="+round+" baseline_ns="+baseline+" trial_ns="+trial+" pass="+pass);
+                    accepted&=pass;
+                }
+                canvas.restore();
+            }
+            return accepted;
+        }finally{if(target!=null)target.recycle();}
+    }
+    private long batch(Canvas canvas,Bitmap target,float[][] poses,short[] indices,Paint reference,boolean sparse,long deadline){
+        long sum=0;
+        for(int i=0;i<6;i++){
+            if(SystemClock.elapsedRealtimeNanos()>=deadline)return -1;
+            target.eraseColor(0xff17324e);
+            long begin=SystemClock.elapsedRealtimeNanos();
+            if(sparse)indexed(canvas,poses[i%poses.length],indices);
+            else canvas.drawBitmapMesh(image,nx,ny,poses[i%poses.length],0,null,0,reference);
+            sum+=SystemClock.elapsedRealtimeNanos()-begin;
+        }
+        return sum;
+    }
     private void indexed(Canvas c,float[] vertices,short[] indices){
         c.drawVertices(Canvas.VertexMode.TRIANGLES,vertices.length,vertices,0,tex,0,null,0,indices,0,indices.length,indexedPaint);
     }
     private boolean matches(short[] indices,float[] grid,Evaluator evaluator,long deadline){
         if(SystemClock.elapsedRealtimeNanos()>deadline)return false;
-        int w=(int)Math.ceil((image.getWidth()+32)*1.25),h=(int)Math.ceil((image.getHeight()+32)*1.25);
+        int w=(int)Math.ceil((image.getWidth()+32)*1.5),h=(int)Math.ceil((image.getHeight()+32)*1.5);
         Bitmap original=null,trial=null;
         try{
             original=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
@@ -68,8 +144,8 @@ final class SparseMesh {
             Paint reference=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
             float[] verts=new float[grid.length];
             int[] p1=new int[w*h],p2=new int[w*h];
-            for(float scale:new float[]{1f,1.25f}){
-                for(float t:new float[]{0f,.31f,1.27f}){
+            for(float scale:SCALES){
+                for(float t:POSES){
                     for(int background:new int[]{0,0xff17324e}){
                         if(SystemClock.elapsedRealtimeNanos()>deadline)return false;
                         evaluator.evaluate(t,verts);

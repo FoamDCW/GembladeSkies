@@ -815,6 +815,19 @@ jobs:
           compile(s,str(p),'exec')
           p.write_text(s,encoding='utf-8')
           PY
+      - name: Verify paired sparse renderer selection evidence
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tools/emulator_check.py')
+          s=p.read_text(encoding='utf-8')
+          for old,new in [["    (OUT/'SPARSE_RESULT.txt').write_text(","    bench=adb('logcat','-d','-s','GembladeSparseBench:I','*:S')\n    (OUT/'sparse-benchmark-log.txt').write_bytes(bench)\n    trials=re.findall(rb'patch=(\\d+) trial_ms=(\\d+) selected=(true|false)',bench)\n    assert set(int(r[0]) for r in trials)=={0,1,2,4,5}, 'Missing trial decisions'\n    # Every reported accepted trial needs four passing paired tests, two scales/two orders.\n    timings=re.findall(rb'patch=(\\d+) scale=([\\d.]+) round=(\\d+) baseline_ns=(\\d+) trial_ns=(\\d+) pass=(true|false)',bench)\n    for kind,scale,round_id,baseline,trial,passed in timings:\n        assert int(baseline)>0 and int(trial)>0\n        assert (int(trial)<=int(baseline)*.90)==(passed==b'true')\n    for kind,elapsed,accepted in trials:\n        if accepted==b'true':\n            pairs={(scale,round_id) for k,scale,round_id,baseline,trial,passed in timings if k==kind and passed==b'true'}\n            assert {(b'1.25',b'0'),(b'1.25',b'1'),(b'1.5',b'0'),(b'1.5',b'1')}<=pairs\n    (OUT/'SPARSE_BENCH_RESULT.txt').write_text('PASS: measured paired software raster trials or safe fallback; a candidate requires sampled exact raster equality and at least 10% faster in both measurement orders at two scales. This is not physical display FPS.\\n',encoding='utf-8')\n    (OUT/'SPARSE_RESULT.txt').write_text("]]:
+              assert s.count(old)==1, 'Unexpected sparse benchmark QA anchor'
+              s=s.replace(old,new)
+          compile(s,str(p),'exec')
+          p.write_text(s,encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
