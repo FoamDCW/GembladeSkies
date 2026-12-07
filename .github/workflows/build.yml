@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -725,6 +725,21 @@ jobs:
           for old,new in [["    private final MeshPatch[] patches;","    private final MeshPatch[] patches;\n    private final FairyLayer fairy;"],["        patches=new MeshPatch[CastMotion.PATCHES.length];\n        for(int i=0;i<patches.length;i++)patches[i]=new MeshPatch(i);","        fairy=new FairyLayer(decode(R.drawable.title_fairy_clean),decode(R.drawable.title_fairy_sprite));\n        patches=new MeshPatch[CastMotion.PATCHES.length-1];\n        for(int i=0;i<patches.length;i++)patches[i]=new MeshPatch(i+1);"],["        for(MeshPatch patch:patches)patch.draw(c,t);","        for(MeshPatch patch:patches)patch.draw(c,t);\n        fairy.draw(c,t);"],["y=710-85*z+5.2f*(float)Math.sin(t*1.8f);","y=710-85*z+4f*(float)Math.sin(t*1.8f);"]]:
               assert s.count(old)==1, 'Unexpected fairy anchor: '+old
               s=s.replace(old,new)
+          p.write_text(s,encoding='utf-8')
+          PY
+      - name: Isolate hero and dragon motion regions from stationary scenery
+        working-directory: source/GembladeSkies
+        run: |
+          cp ../../patches/generate_cast_layers.py tools/generate_cast_layers.py
+          "$RUNNER_TEMP/fairy-venv/bin/python" tools/generate_cast_layers.py app/src/main/res/drawable-nodpi
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/com/gemblade/skies/TitleScene.java')
+          s=p.read_text(encoding='utf-8')
+          for old,new in [["/** Three-character title artwork. Local fixed-boundary meshes, not a skeletal rig. */","/** Three-character title artwork. Alpha-isolated motion regions, not a skeletal rig. */"],["        private final Bitmap image;","        private final Bitmap image,clean;"],["            image=Bitmap.createBitmap(scene,x,y,w,h);","            int[] sprites={R.drawable.title_cast_1_sprite,R.drawable.title_cast_2_sprite,R.drawable.title_cast_3_sprite,R.drawable.title_cast_4_sprite,R.drawable.title_cast_5_sprite,R.drawable.title_cast_6_sprite};\n            int[] plates={R.drawable.title_cast_1_clean,R.drawable.title_cast_2_clean,R.drawable.title_cast_3_clean,R.drawable.title_cast_4_clean,R.drawable.title_cast_5_clean,R.drawable.title_cast_6_clean};\n            image=decode(sprites[kind-1]);clean=decode(plates[kind-1]);\n            if(image.getWidth()!=w||image.getHeight()!=h||clean.getWidth()!=w||clean.getHeight()!=h)\n                throw new IllegalStateException(\"Unexpected isolated cast layer dimensions \"+kind);"],["            prepared.evaluate(t,verts);\n            c.drawBitmapMesh(image,nx,ny,verts,0,null,0,p);","            // Repair plate is stationary and transparent outside the traced silhouette.\n            c.drawBitmap(clean,x,y,p);\n            prepared.evaluate(t,verts);\n            c.drawBitmapMesh(image,nx,ny,verts,0,null,0,p);"],["        for(MeshPatch patch:patches)patch.draw(c,t);\n        fairy.draw(c,t);","        fairy.draw(c,t);\n        for(MeshPatch patch:patches)patch.draw(c,t);"]]:
+              assert s.count(old)==1, 'Unexpected cast layer anchor: '+old
+              s=s.replace(old,new)
+          assert 'image=Bitmap.createBitmap(scene,x,y,w,h);' not in s
           p.write_text(s,encoding='utf-8')
           PY
       - name: Verify pure Java layout
