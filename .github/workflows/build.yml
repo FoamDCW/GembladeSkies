@@ -537,13 +537,13 @@ jobs:
           root=Path('app/src/main/java/com/gemblade/skies')
           fonts=Path('app/src/main/assets/fonts')
           fonts.mkdir(parents=True,exist_ok=True)
-          base='https://raw.githubusercontent.com/google/fonts/main/ofl/chonburi/'
+          base='https://raw.githubusercontent.com/google/fonts/f2bdc7d8394ddd713df33f9a2ef60dea7afe9bf4/ofl/chonburi/'
           files={'Chonburi-Regular.ttf':('62b5217d11537dbbfdbfd3ea1bb3503b223d0c57',170492),
                  'OFL.txt':('b0f459749148d3d07c0bcc6967c930a94001bd0e',4359)}
           for name,(sha,size) in files.items():
               with urllib.request.urlopen(base+name,timeout=45) as response:
                   data=response.read()
-              assert len(data)==size and hashlib.sha1(b'blob '+str(len(data)).encode()+b'\\0'+data).hexdigest()==sha, 'Font/license bytes differ from verified Git blob: '+name
+              assert len(data)==size and hashlib.sha1(b'blob '+str(len(data)).encode()+bytes([0])+data).hexdigest()==sha, 'Font/license bytes differ from verified Git blob: '+name
               (fonts/name).write_bytes(data)
           shutil.copyfile('../../patches/TitleButton.java',root/'TitleButton.java')
           p=root/'TitleRoot.java'
