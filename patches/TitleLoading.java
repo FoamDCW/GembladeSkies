@@ -20,7 +20,7 @@ final class TitleLoading extends FrameLayout {
     private TitleLayout.Fit fit=new TitleLayout.Fit(0,0,0);
     private Bitmap scene,logo,frame;
     private int l,t,r,b,completed;
-    private boolean failed;
+    private boolean failed,gateReady;
     private final int total;
     private final boolean gameMode;
     private GameLoadingAtmosphere gameFx;
@@ -106,22 +106,26 @@ final class TitleLoading extends FrameLayout {
         }
     }
     private RectF area(float left,float top,float right,float bottom){return new RectF(panel.left+panel.width()*left,panel.top+panel.height()*top,panel.left+panel.width()*right,panel.top+panel.height()*bottom);}
+    // Only the post-load confirmation uses the raised, tighter layout.
+    private RectF headingBounds(){return gateReady?area(.15f,.29f,.85f,.43f):area(.15f,.31f,.85f,.47f);}
+    private RectF statusBounds(){return gateReady?area(.14f,.43f,.86f,.53f):area(.14f,.46f,.86f,.62f);}
+    private RectF actionBounds(){return gateReady?area(.25f,.55f,.75f,.73f):area(.25f,.625f,.75f,.805f);}
     private RectF versionBounds(){TitleLayout.Box q=fit.map(TitleLayout.VERSION);return new RectF(q.left(),q.top(),q.right(),q.bottom());}
     @Override protected void onMeasure(int ws,int hs){
         int w=MeasureSpec.getSize(ws),h=MeasureSpec.getSize(hs);setMeasuredDimension(w,h);
         fit=TitleLayout.fit(w,h,l,t,r,b);float s=fit.scale();
         // Bottom anchored to the safe scene edge; no overlap with cast or navigation.
         panel.set(fit.x()+60*s,fit.y()+1035*s+fit.extraY(),fit.x()+804*s,fit.y()+1405*s+fit.extraY());
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_PX,34*s);status.setTextSize(TypedValue.COMPLEX_UNIT_PX,22*s);
-        version.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*s);retry.setTextSize(TypedValue.COMPLEX_UNIT_PX,28*s);
-        measureAt(heading,area(.15f,.31f,.85f,.47f));measureAt(status,area(.14f,.46f,.86f,.62f));
-        measureAt(progress,area(.15f,.635f,.85f,.795f));measureAt(retry,area(.25f,.625f,.75f,.805f));measureAt(version,versionBounds());
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_PX,(gateReady?32:34)*s);status.setTextSize(TypedValue.COMPLEX_UNIT_PX,(gateReady?20:22)*s);
+        version.setTextSize(TypedValue.COMPLEX_UNIT_PX,21*s);retry.setTextSize(TypedValue.COMPLEX_UNIT_PX,(gateReady?26:28)*s);
+        measureAt(heading,headingBounds());measureAt(status,statusBounds());
+        measureAt(progress,area(.15f,.635f,.85f,.795f));measureAt(retry,actionBounds());measureAt(version,versionBounds());
     }
     private void measureAt(View v,RectF q){v.measure(MeasureSpec.makeMeasureSpec(Math.max(0,Math.round(q.right)-Math.round(q.left)),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(Math.max(0,Math.round(q.bottom)-Math.round(q.top)),MeasureSpec.EXACTLY));}
     private void place(View v,RectF q){v.layout(Math.round(q.left),Math.round(q.top),Math.round(q.right),Math.round(q.bottom));}
     @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
-        place(heading,area(.15f,.31f,.85f,.47f));place(status,area(.14f,.46f,.86f,.62f));
-        place(progress,area(.15f,.635f,.85f,.795f));place(retry,area(.25f,.625f,.75f,.805f));place(version,versionBounds());
+        place(heading,headingBounds());place(status,statusBounds());
+        place(progress,area(.15f,.635f,.85f,.795f));place(retry,actionBounds());place(version,versionBounds());
     }
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
@@ -160,7 +164,7 @@ final class TitleLoading extends FrameLayout {
         heading.setText("เตรียมฉากเรียบร้อย");
         status.setText("หน้าถัดไปยังไม่เปิดใช้งาน");
         progress.setVisibility(GONE);retry.setText("ตกลง");retry.setVisibility(VISIBLE);
-        retry.setOnClickListener(v->close.run());
+        gateReady=true;retry.setOnClickListener(v->close.run());requestLayout();invalidate();
         if(BuildConfig.DEBUG)((GateCrystal)retry.getBackground()).verifyRaster();
     }
     /** Compact action jewel: no oversized crest, no text baked into artwork. */

@@ -963,6 +963,19 @@ jobs:
               if path.endswith('.py'):compile(s,str(p),'exec')
               p.write_text(s,encoding='utf-8')
           PY
+      - name: Verify raised compact game loading confirmation layout
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tools/emulator_check.py')
+          s=p.read_text(encoding='utf-8')
+          old,new=["    assert abs((l+r)-(hl+hr))<=4 and t>hb, 'Gate confirmation not centered below heading'","    assert abs((l+r)-(hl+hr))<=4 and t>hb, 'Gate confirmation not centered below heading'\n    labels=[n.attrib for n in gate_tree.iter('node') if n.get('text')=='หน้าถัดไปยังไม่เปิดใช้งาน']\n    assert labels, 'Gate status missing'\n    sl,st,sr,sb=map(int,re.findall(r'\\d+',labels[0]['bounds']))\n    assert st>=hb-2 and sb<t, 'Raised gate overlaps text'\n    # Confirm the raised action remains 50% wide and 18% high, 0.55..0.73 of panel height.\n    panel_h=(b-t)/.18\n    assert abs((t-ht)/panel_h-.26)<.02, 'Gate not at raised location'\n    assert abs((t-sb)/panel_h-.02)<.015, 'Gate status gap changed'\n    assert abs((r-l)/(hr-hl)-.50/.70)<.02, 'Gate width changed'\n    assert abs((b-t)/(hb-ht)-.18/.14)<.06, 'Gate height changed'\n    (OUT/'GATE_POSITION_RESULT.txt').write_text('PASS: raised centered gate button; unchanged compact size; heading/status do not overlap; UI bounds verified.\\n',encoding='utf-8')"]
+          assert s.count(old)==1,'Unexpected gate position QA anchor'
+          s=s.replace(old,new)
+          compile(s,str(p),'exec')
+          p.write_text(s,encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
