@@ -21,15 +21,18 @@ final class TitleLoading extends FrameLayout {
     private Bitmap scene,logo,frame;
     private int l,t,r,b,completed;
     private boolean failed;
-    TitleLoading(Context c){
-        super(c);setWillNotDraw(false);
+    private final int total;
+    private final boolean gameMode;
+    TitleLoading(Context c){this(c,false);}
+    TitleLoading(Context c,boolean gameMode){
+        super(c);this.gameMode=gameMode;total=gameMode?3:TitleResources.TOTAL;setWillNotDraw(false);
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff081b42,0xff17467e,0xff081b42}));
         heading=text("กำลังโหลดทรัพยากร...",0xffffe8a7,true);addView(heading);
         status=text("กำลังเริ่มต้น (0%)",0xfff2f8ff,false);addView(status);
-        progress=new CrystalProgress(c);progress.setMax(TitleResources.TOTAL);
+        progress=new CrystalProgress(c);progress.setMax(total);
         progress.setContentDescription("ความคืบหน้าการโหลดทรัพยากร 0%");addView(progress);
         version=text("เวอร์ชัน "+BuildConfig.VERSION_NAME,0xfff4f4ff,true);
-        version.setBackground(new CrystalFrame(false,false));addView(version);
+        version.setBackground(new CrystalFrame(false,false));addView(version);if(gameMode)version.setVisibility(GONE);
         retry=new Button(c);retry.setText("ลองใหม่");retry.setAllCaps(false);
         retry.setTextColor(0xffffe6a0);retry.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         retry.setBackground(new CrystalFrame(false,true));retry.setVisibility(GONE);addView(retry);
@@ -74,6 +77,8 @@ final class TitleLoading extends FrameLayout {
             dst.set(0,0,getWidth(),a);c.drawBitmap(scene,topSrc,dst,p);
             dst.set(0,a,getWidth(),end);c.drawBitmap(scene,castSrc,dst,p);
             dst.set(0,end,getWidth(),getHeight());c.drawBitmap(scene,bottomSrc,dst,p);
+        }
+        if(logo!=null&&fit.scale()>0){
             TitleLayout.Box q=fit.map(TitleLayout.LOGO);
             float s=Math.min(q.width()/logo.getWidth(),q.height()/logo.getHeight()),w=logo.getWidth()*s,h=logo.getHeight()*s;
             dst.set(q.left()+(q.width()-w)/2,q.top()+(q.height()-h)/2,q.left()+(q.width()+w)/2,q.top()+(q.height()+h)/2);
@@ -83,14 +88,22 @@ final class TitleLoading extends FrameLayout {
         else{fallback.setBounds(Math.round(panel.left),Math.round(panel.top),Math.round(panel.right),Math.round(panel.bottom));fallback.draw(c);}
     }
     void update(int done,String label){
-        if(failed)return;completed=Math.max(completed,Math.min(done,TitleResources.TOTAL));
-        int percent=completed*100/TitleResources.TOTAL;
+        if(failed)return;completed=Math.max(completed,Math.min(done,total));
+        int percent=completed*100/total;
         status.setText(label+" ("+percent+"%)");progress.setProgress(completed);
         progress.setContentDescription("ความคืบหน้าการโหลดทรัพยากร "+percent+"%");progress.invalidate();
     }
     void fail(Runnable again){
         failed=true;heading.setText("โหลดทรัพยากรไม่สำเร็จ");status.setText("กรุณาลองใหม่");
         progress.setVisibility(GONE);retry.setVisibility(VISIBLE);retry.setOnClickListener(v->again.run());
+    }
+    void finishGameGate(Runnable close){
+        if(!gameMode)throw new IllegalStateException("Not game loading");
+        update(total,"เตรียมฉากเรียบร้อย");
+        heading.setText("เตรียมฉากเรียบร้อย");
+        status.setText("หน้าถัดไปยังไม่เปิดใช้งาน");
+        progress.setVisibility(GONE);retry.setText("ตกลง");retry.setVisibility(VISIBLE);
+        retry.setOnClickListener(v->close.run());
     }
     /** Debug-only regression test at the actual loading capture milestone. */
     void verifyProgressRaster(){progress.verifyRaster();}
