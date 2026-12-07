@@ -29,42 +29,15 @@ corrected=original.copy(); corrected[:270]=np.clip(plate,0,255).astype('uint8')
 assert np.array_equal(corrected[270:],original[270:])
 Image.fromarray(corrected).save(path,lossless=True,method=6)
 assert np.array_equal(np.array(Image.open(path).convert('RGB')),corrected)
-# Separate cast-free landscape from already approved art; no text or progress baked in.
-H,W=1536,864
-cloud=cv2.resize(corrected[183:407,120:720],(W,470),interpolation=cv2.INTER_CUBIC)
-cloud2=cv2.resize(corrected[183:407,120:720][:,::-1],(W,470),interpolation=cv2.INTER_CUBIC)
-scene=np.empty_like(original)
-scene[:470]=cloud
-scene[350:820]=cloud2
-scene[700:1170]=cloud
-scene[1050:1520]=cloud2
-scene[1520:]=cloud2[-1]
-for start,base,over in [(350,cloud,cloud2),(700,cloud2,cloud),(1050,cloud,cloud2)]:
- for j in range(120):
-  a=j/119; a=a*a*(3-2*a);scene[start+j]=np.round(base[350+j]*(1-a)+over[j]*a).astype(np.uint8)
-Y,X=np.mgrid[:H,:W].astype(np.float32)
-sy=np.where(Y<240,Y,240+(Y-240)/1.27).astype(np.float32)
-upper=cv2.remap(corrected,X,sy,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
-base=np.clip((415-sy)/55,0,1)
-left=np.clip((99-X)/35,0,1)*np.clip((610-sy)/95,0,1)
-right=np.clip((X-718)/55,0,1)*np.clip((655-sy)/90,0,1)
-weight=np.maximum(base,np.maximum(left,right));weight=weight*weight*(3-2*weight)
-scene=np.round(scene*(1-weight[...,None])+upper*weight[...,None]).astype(np.uint8)
-env=np.array(Image.open(root/'sky_environment.webp').convert('RGB'))
-def island(src_poly,source_box,target_box):
- l,t,r,b=source_box;crop=env[t:b,l:r];m=np.zeros(crop.shape[:2],np.uint8)
- cv2.fillPoly(m,[np.array([(x-l,y-t) for x,y in src_poly],np.int32)],255)
- m=cv2.GaussianBlur(m,(5,5),.9)
- x,y,w,h=target_box
- rgb=cv2.resize(crop,(w,h),interpolation=cv2.INTER_AREA);a=cv2.resize(m,(w,h)).astype(float)[...,None]/255
- scene[y:y+h,x:x+w]=np.round(scene[y:y+h,x:x+w]*(1-a)+rgb*a).astype(np.uint8)
-poly=[(112,341),(130,324),(146,320),(155,308),(166,306),(176,286),(186,307),(193,305),(208,320),(234,321),(252,341),(241,354),(216,365),(200,385),(197,426),(190,455),(184,422),(180,394),(165,374),(145,362),(127,352)]
-island(poly,(105,280,258,460),(263,475,119,139))
-island(poly,(105,280,258,460),(639,734,155,182))
-front=cv2.resize(corrected[1250:],(W,370),interpolation=cv2.INTER_CUBIC)
-for j in range(1166,H):
- k=j-1166;a=np.clip(k/140,0,1);a=a*a*(3-2*a)
- scene[j]=np.round(scene[j]*(1-a)+front[k]*a).astype(np.uint8)
-Image.fromarray(scene).save(root/'game_loading_sky.webp',quality=93,method=6)
-assert Image.open(root/'game_loading_sky.webp').size==(864,1536)
-print('LOADING_SCENES PASS: corrected upper arc; all pixels below y270 unchanged; 864x1536 separate game loading sky')
+# Use the exact user-uploaded WebP bytes. No reconstruction, resize or recompression.
+import hashlib
+import shutil
+target=root/'game_loading_sky.webp'
+source=Path(sys.argv[2]) if len(sys.argv)>2 else target
+expected='938dc9ecea87a351839b74d28b2211c631180674a16fd6c2e6df4f6534a06b7e'
+assert hashlib.sha256(source.read_bytes()).hexdigest()==expected,'User scene source digest mismatch'
+with Image.open(source) as im:
+ assert im.format=='WEBP' and im.size==(702,1536),'Unexpected game loading image format/dimensions'
+if source.resolve()!=target.resolve():shutil.copyfile(source,target)
+assert hashlib.sha256(target.read_bytes()).hexdigest()==expected
+print('LOADING_SCENES PASS: title arc unchanged below y270; original user Game Loading image exact SHA256, 702x1536')

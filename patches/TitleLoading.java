@@ -23,6 +23,15 @@ final class TitleLoading extends FrameLayout {
     private boolean failed;
     private final int total;
     private final boolean gameMode;
+    private GameLoadingAtmosphere gameFx;
+    private boolean gameMotion,gameActive,fxScheduled;
+    private long fxLastTick,fxPhaseMs,fxLastDraw=-1,fxFrames;
+    private final Runnable fxTick=new Runnable(){public void run(){
+        fxScheduled=false;if(!canAnimateGame())return;
+        long now=android.os.SystemClock.uptimeMillis();
+        fxPhaseMs+=Math.max(1,Math.min(100,now-fxLastTick));fxLastTick=now;
+        invalidate();scheduleGameFx();
+    }};
     TitleLoading(Context c){this(c,false);}
     TitleLoading(Context c,boolean gameMode){
         super(c);this.gameMode=gameMode;total=gameMode?3:TitleResources.TOTAL;setWillNotDraw(false);
@@ -53,7 +62,49 @@ final class TitleLoading extends FrameLayout {
         v.setGravity(Gravity.CENTER);v.setTypeface(Typeface.DEFAULT,bold?Typeface.BOLD:Typeface.NORMAL);
         v.setIncludeFontPadding(false);v.setShadowLayer(1.5f,0,1,0xff05122d);return v;
     }
-    void artwork(Bitmap scene,Bitmap logo,Bitmap frame){this.scene=scene;this.logo=logo;this.frame=frame;invalidate();}
+    void artwork(Bitmap scene,Bitmap logo,Bitmap frame){this.scene=scene;this.logo=logo;this.frame=frame;invalidate();refreshGameFx();}
+    void configureGameFx(Bitmap cloud,boolean motion,boolean active){
+        if(!gameMode)return;
+        gameFx=new GameLoadingAtmosphere(cloud);gameMotion=motion;gameActive=active;
+        refreshGameFx();invalidate();
+    }
+    void setGameActive(boolean active){if(!gameMode)return;gameActive=active;refreshGameFx();}
+    private boolean canAnimateGame(){
+        return gameMode&&gameMotion&&gameActive&&gameFx!=null&&scene!=null&&
+            isAttachedToWindow()&&getWindowVisibility()==VISIBLE;
+    }
+    private void scheduleGameFx(){
+        if(fxScheduled||!canAnimateGame())return;
+        fxScheduled=true;postDelayed(fxTick,33L);
+    }
+    private void refreshGameFx(){
+        if(!gameMode)return;
+        if(canAnimateGame()){
+            if(!fxScheduled){fxLastTick=android.os.SystemClock.uptimeMillis();scheduleGameFx();}
+        }else stopGameFx();
+    }
+    private void stopGameFx(){
+        if(fxScheduled){removeCallbacks(fxTick);fxScheduled=false;
+            if(fxFrames>0)android.util.Log.i("GembladeGameFx","stopped frames="+fxFrames+" phase_ms="+fxPhaseMs);
+        }
+        fxLastTick=0;
+    }
+    @Override protected void onAttachedToWindow(){super.onAttachedToWindow();refreshGameFx();}
+    @Override protected void onDetachedFromWindow(){if(gameMode)stopGameFx();super.onDetachedFromWindow();}
+    @Override protected void onWindowVisibilityChanged(int visibility){super.onWindowVisibilityChanged(visibility);refreshGameFx();}
+    private void drawGameScene(Canvas c){
+        // User source is 702x1536. Keep the entire supplied composition visible,
+        // including the bridge and foreground; no cropping or synthetic tiles.
+        dst.set(0,0,getWidth(),getHeight());c.drawBitmap(scene,null,dst,p);
+        if(gameFx!=null&&gameMotion){
+            c.save();c.scale(getWidth()/702f,getHeight()/1536f);
+            gameFx.draw(c,fxPhaseMs*.001f);c.restore();
+            if(canAnimateGame()&&fxPhaseMs>0&&fxLastDraw!=fxPhaseMs){
+                fxLastDraw=fxPhaseMs;fxFrames++;
+                if(fxFrames<=2)android.util.Log.i("GembladeGameFx","frame="+fxFrames+" phase_ms="+fxPhaseMs);
+            }
+        }
+    }
     private RectF area(float left,float top,float right,float bottom){return new RectF(panel.left+panel.width()*left,panel.top+panel.height()*top,panel.left+panel.width()*right,panel.top+panel.height()*bottom);}
     private RectF versionBounds(){TitleLayout.Box q=fit.map(TitleLayout.VERSION);return new RectF(q.left(),q.top(),q.right(),q.bottom());}
     @Override protected void onMeasure(int ws,int hs){
@@ -74,7 +125,8 @@ final class TitleLoading extends FrameLayout {
     }
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
-        if(scene!=null&&fit.scale()>0){
+        if(scene!=null&&fit.scale()>0&&gameMode){drawGameScene(c);}
+        else if(scene!=null&&fit.scale()>0){
             // Match the title scene's three-band fit; preserve cast proportions at every aspect ratio.
             float scale=getWidth()/864f;
             int height=Math.round(525*scale);
