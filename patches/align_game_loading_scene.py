@@ -43,6 +43,41 @@ r=cv2.GaussianBlur(residual,(0,0),14)/np.maximum(k[...,None],.001)
 correction=np.clip(r,-16,16)*np.minimum(1,k[...,None]*2)*.65
 source=np.clip(source.astype(np.float32)+correction,0,255)
 out=np.rint(orig*(1-a[...,None])+source*a[...,None]).astype(np.uint8)
+# Target only the remaining cape/glow seam and the neighbouring stone ledge.
+base=out.copy()
+local=np.zeros_like(mask)
+for pts in [[(135,667),(148,662),(161,674),(160,690),(145,699),(132,686)],[(199,650),(224,645),(235,659),(225,673),(202,675)],[(87,698),(108,698),(119,713),(117,738),(106,764),(95,789),(83,805),(77,792),(85,763),(93,730)]]:
+    cv2.fillPoly(local,[np.array(pts,np.int32)],255)
+ld=cv2.distanceTransform(255-local,cv2.DIST_L2,5)
+la=np.clip((9-ld)/9,0,1);la=la*la*(3-2*la)
+# Keep the actual arch above the ledge and the small floating island itself.
+# Re-register only the part of the donor cliff touching the cape edge.
+shift=26*np.exp(-((x-93)/31)**2)*np.exp(-((y-725)/76)**2)
+local_source=cv2.remap(source,x,(y-shift).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+out=np.rint(base*(1-la[...,None])+local_source*la[...,None]).astype(np.uint8)
+# Keep the entire donor island silhouette unwarped; feather into surrounding sky.
+island=np.zeros_like(mask)
+cv2.fillPoly(island,[np.array([(105,679),(122,664),(155,665),(184,680),(195,695),(192,709),(179,733),(162,766),(136,771),(122,753),(111,733),(105,716),(104,701)],np.int32)],255)
+idist=cv2.distanceTransform(255-island,cv2.DIST_L2,5)
+ia=np.clip((5-idist)/5,0,1);ia=ia*ia*(3-2*ia)
+# Limit restoration to already repaired areas; do not rewrite visible original scenery.
+ia*=la
+out=np.rint(out*(1-ia[...,None])+source*ia[...,None]).astype(np.uint8)
+# The old donor ledge tip can remain as a detached duplicate after registration.
+# Fill only that tip from adjacent sky, keeping the arch and floating island.
+tip=np.zeros_like(mask)
+cv2.fillPoly(tip,[np.array([(94,690),(102,691),(112,697),(113,704),(108,712),(101,711),(97,705),(93,698)],np.int32)],255)
+repaired=cv2.inpaint(out,tip,4,cv2.INPAINT_TELEA)
+out[tip!=0]=repaired[tip!=0]
+la=np.maximum(la,tip.astype(np.float32)/255)
+assert np.array_equal(out[la==0],base[la==0])
+# Guard the visible landmark and surrounding scenery, not just overall pixel count.
+assert np.array_equal(out[:640],base[:640]) and np.array_equal(out[815:],base[815:])
+assert np.array_equal(out[:,:65],base[:,:65]) and np.array_equal(out[:,245:],base[:,245:])
+detail_changed=int(np.any(out!=base,axis=2).sum())
+assert 0<detail_changed<6000, 'Cape detail repair exceeds local budget'
+a=np.maximum(a,la)
+print('CAPE_DETAIL PASS:',detail_changed,'changed from Build 54; all pixels outside local support preserved')
 assert np.array_equal(out[a==0],orig[a==0])
 assert np.array_equal(out[:350],orig[:350]) and np.array_equal(out[1010:],orig[1010:])
 assert np.all(a[mask==255]==1), 'Cast envelope incompletely replaced'
