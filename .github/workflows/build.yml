@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py', 'patches/check_static_cache_order.py', 'patches/generate_native_band.py', 'patches/MeshBudget.java', 'patches/SparseMesh.java', 'patches/TitleResources.java', 'patches/TitleLoading.java', 'patches/RendererMemo.java', 'patches/generate_loading_scenes.py', 'patches/DebugCapture.java', 'patches/GameLoadingAtmosphere.java', 'game-loading-reference.webp', 'patches/align_game_loading_scene.py', 'patches/SceneBands.java', 'patches/build56_interaction_motion.py']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py', 'patches/check_static_cache_order.py', 'patches/generate_native_band.py', 'patches/MeshBudget.java', 'patches/SparseMesh.java', 'patches/TitleResources.java', 'patches/TitleLoading.java', 'patches/RendererMemo.java', 'patches/generate_loading_scenes.py', 'patches/DebugCapture.java', 'patches/GameLoadingAtmosphere.java', 'game-loading-reference.webp', 'patches/align_game_loading_scene.py', 'patches/SceneBands.java', 'patches/build56_interaction_motion.py', 'qa/build56_supplemental.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -1126,4 +1126,50 @@ jobs:
         with:
           name: title-screen-runtime-evidence
           path: evidence/
+          if-no-files-found: warn
+  qa:
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download exact Build 56 APK from successful CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p apk
+          gh api "/repos/${{ github.repository }}/actions/artifacts/16094739191/zip" > build56-apk.zip
+          unzip -q build56-apk.zip -d apk
+          echo 'f2265eec2f04981524ee8b65a80485bf6232b6a258ca9f703e985f28ae4cb782  apk/app-debug.apk' | sha256sum -c -
+          python3 -m py_compile qa/build56_supplemental.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools emulator'
+          log-accepted-android-sdk-licenses: false
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run supplemental tests on the unchanged Build 56 APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: false
+          profile: pixel_6
+          script: python3 qa/build56_supplemental.py apk/app-debug.apk
+      - name: Export supplemental evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build56-supplemental-qa-evidence
+          path: qa-evidence/
           if-no-files-found: warn
