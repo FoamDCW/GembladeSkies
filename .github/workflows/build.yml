@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java']
   workflow_dispatch:
 permissions:
   contents: read
@@ -497,6 +497,36 @@ jobs:
           replace('c.save();c.translate(fit.x(),a);c.scale(scale,(b-a)/525f);c.translate(0,-410);','c.save();c.translate(castLeft(),a);c.scale(scale,(b-a)/525f);c.translate(0,-410);')
           replace('c.save();c.translate(fit.x(),fit.y());c.scale(scale,scale);c.clipRect(0,390,864,1000);','c.save();c.translate(castLeft(),a);c.scale(scale,(b-a)/525f);c.translate(0,-410);c.clipRect(0,410,864,935);')
           p.write_text(s,encoding='utf-8')
+          PY
+      - name: Refine all three cast animations and add deterministic motion safety tests
+        if: ${{ hashFiles('title-cast-update.zip') != '' }}
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          root=Path('app/src/main/java/com/gemblade/skies')
+          shutil.copyfile('../../patches/CastMotion.java',root/'CastMotion.java')
+          p=root/'TitleScene.java'
+          s=p.read_text(encoding='utf-8')
+          def replace(old,new):
+              global s
+              assert s.count(old)==1,'Unexpected cast source: '+old
+              s=s.replace(old,new)
+          start=s.index('        patches=new MeshPatch[]{')
+          end=s.index('        backdrop=new View(context)',start)
+          s=s[:start]+"        patches=new MeshPatch[CastMotion.PATCHES.length];\n        for(int i=0;i<patches.length;i++)patches[i]=new MeshPatch(i);\n"+s[end:]
+          start=s.index('    private final class MeshPatch {')
+          end=s.index('    private void drawEffects(Canvas c){',start)
+          s=s[:start]+"    private final class MeshPatch {\n        private final int x,y,w,h,kind,nx,ny;\n        private final Bitmap image;\n        private final float[] verts;\n        MeshPatch(int kind){\n            int[] r=CastMotion.PATCHES[kind];\n            x=r[0];y=r[1];w=r[2]-x;h=r[3]-y;this.kind=kind;\n            nx=CastMotion.columns(r);ny=CastMotion.rows(r);\n            verts=new float[(nx+1)*(ny+1)*2];\n            image=Bitmap.createBitmap(scene,x,y,w,h);\n        }\n        void draw(Canvas c,float t){\n            int i=0;\n            for(int row=0;row<=ny;row++)for(int col=0;col<=nx;col++){\n                float px=col==nx?x+w:x+w*col/(float)nx;\n                float py=row==ny?y+h:y+h*row/(float)ny;\n                CastMotion.vertex(kind,px,py,t,verts,i);i+=2;\n            }\n            c.drawBitmapMesh(image,nx,ny,verts,0,null,0,p);\n        }\n    }\n"+s[end:]
+          replace('effects.invalidate();schedule(125);','effects.invalidate();schedule(50);')
+          replace('float x=178+(float)Math.sin(z*8+i*.7)*42,y=680-150*z;','float x=115+z*44+(float)Math.sin(z*8+i*.7)*12,y=710-85*z+5.2f*(float)Math.sin(t*1.8f);')
+          p.write_text(s,encoding='utf-8')
+          test=Path('tools/check-layout.sh')
+          t=test.read_text(encoding='utf-8')
+          old='java -cp "$OUT" com.gemblade.skies.LayoutCheck'
+          assert t.count(old)==1
+          test.write_text(t.replace(old,old+'\n'+ 'javac --release 17 -d "$OUT" app/src/main/java/com/gemblade/skies/CastMotion.java\njava -cp "$OUT" com.gemblade.skies.CastMotion'),encoding='utf-8')
           PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
