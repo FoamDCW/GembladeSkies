@@ -114,14 +114,14 @@ jobs:
                   // Keep the hero and castle band at the original reference vertical scale.
                   int ew=environment.getWidth(),eh=environment.getHeight();
                   int yA=Math.round(eh*400f/1536f),yB=Math.round(eh*1020f/1536f);
-                  float a=top+400*scale,b=top+1020*scale;
+                  int a=Math.round(top+400*scale),b=Math.round(top+1020*scale);
                   p.setAlpha(255);p.setShader(null);
-                  rect.set(0,0,getWidth(),a);
-                  c.drawBitmap(environment,new Rect(0,0,ew,yA),rect,p);
-                  rect.set(0,a,getWidth(),b);
-                  c.drawBitmap(environment,new Rect(0,yA,ew,yB),rect,p);
-                  rect.set(0,b,getWidth(),getHeight());
-                  c.drawBitmap(environment,new Rect(0,yB,ew,eh),rect,p);
+                  // Adjacent integer rectangles cover every pixel without subpixel edge blending.
+                  p.setAntiAlias(false);
+                  c.drawBitmap(environment,new Rect(0,0,ew,yA),new Rect(0,0,getWidth(),a),p);
+                  c.drawBitmap(environment,new Rect(0,yA,ew,yB),new Rect(0,a,getWidth(),b),p);
+                  c.drawBitmap(environment,new Rect(0,yB,ew,eh),new Rect(0,b,getWidth(),getHeight()),p);
+                  p.setAntiAlias(true);
                   rect.set(left,top,right,bottom);
                   c.drawBitmap(composition,null,rect,p);
               }
@@ -421,6 +421,15 @@ jobs:
             delivery/GembladeSkies_TitleScreen_0.1.0_Updated_Source.zip
             delivery/source-sha256.txt
           if-no-files-found: error
+      - name: Rebuild from the actual exported source ZIP
+        run: |
+          set -euo pipefail
+          (cd delivery && sha256sum -c source-sha256.txt)
+          mv source/GembladeSkies source/authoring-tree
+          unzip -q delivery/GembladeSkies_TitleScreen_0.1.0_Updated_Source.zip -d source
+          diff -qr source/authoring-tree source/GembladeSkies
+          test -f source/GembladeSkies/app/build.gradle
+          (cd source/GembladeSkies && bash tools/check-layout.sh)
       - name: Compile debug APK and lint
         working-directory: source/GembladeSkies
         run: gradle --no-daemon :app:assembleDebug :app:lintDebug
