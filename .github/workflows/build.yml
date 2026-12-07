@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -478,6 +478,25 @@ jobs:
               assert s.count(old)==1
               p.write_text(s.replace(old,new),encoding='utf-8')
           print('New three-character scene, local mesh motion and secondary art integrated; native controls and approval gate retained.')
+          PY
+      - name: Remove stretched edge strips and align cast mesh coordinates
+        if: ${{ hashFiles('title-cast-update.zip') != '' }}
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/com/gemblade/skies/TitleScene.java')
+          s=p.read_text(encoding='utf-8')
+          def replace(old,new):
+              global s
+              assert s.count(old)==1, 'Unexpected cast source: '+old[:80]
+              s=s.replace(old,new)
+          replace("        float scale=fit.scale(),left=fit.x(),top=fit.y();\n        int a=Math.round(top+410*scale),b=Math.round(top+935*scale);\n        p.setAlpha(255);p.setShader(null);p.setAntiAlias(false);\n        c.drawBitmap(scene,new Rect(0,0,864,410),new Rect(0,0,getWidth(),a),p);\n        // Keep the entire cast in one proportion-preserving band. Extend only the environment.\n        float right=left+864*scale;\n        if(left>0)c.drawBitmap(scene,new Rect(0,410,1,935),new RectF(0,a,left,b),p);\n        if(right<getWidth())c.drawBitmap(scene,new Rect(863,410,864,935),new RectF(right,a,getWidth(),b),p);\n        c.drawBitmap(scene,new Rect(0,410,864,935),new RectF(left,a,right,b),p);","        float scale=castScale();\n        int a=castTop(),b=castBottom();\n        p.setAlpha(255);p.setShader(null);p.setAntiAlias(false);\n        c.drawBitmap(scene,new Rect(0,0,864,410),new Rect(0,0,getWidth(),a),p);\n        // Fill the width with the complete cast; no single-pixel edge strips.\n        c.drawBitmap(scene,new Rect(0,410,864,935),new RectF(castLeft(),a,castLeft()+864*scale,b),p);")
+          replace('    private void drawBackdrop(Canvas c){',"    // Use a common width-preserving transform for the artwork and its local meshes.\n    private float castScale(){return getWidth()/864f;}\n    private float castLeft(){return (getWidth()-864*castScale())*.5f;}\n    private int castTop(){\n        float center=fit.y()+672.5f*fit.scale();\n        int h=Math.round(525*castScale());\n        return Math.max(0,Math.min(getHeight()-h,Math.round(center-h*.5f)));\n    }\n    private int castBottom(){return castTop()+Math.round(525*castScale());}\n    private void drawBackdrop(Canvas c){")
+          replace('float scale=fit.scale(),a=Math.round(fit.y()+410*scale),b=Math.round(fit.y()+935*scale);','float scale=castScale(),a=castTop(),b=castBottom();')
+          replace('c.save();c.translate(fit.x(),a);c.scale(scale,(b-a)/525f);c.translate(0,-410);','c.save();c.translate(castLeft(),a);c.scale(scale,(b-a)/525f);c.translate(0,-410);')
+          replace('c.save();c.translate(fit.x(),fit.y());c.scale(scale,scale);c.clipRect(0,390,864,1000);','c.save();c.translate(castLeft(),a);c.scale(scale,(b-a)/525f);c.translate(0,-410);c.clipRect(0,410,864,935);')
+          p.write_text(s,encoding='utf-8')
           PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
