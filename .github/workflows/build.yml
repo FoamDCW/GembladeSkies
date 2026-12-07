@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java']
   workflow_dispatch:
 permissions:
   contents: read
@@ -687,6 +687,25 @@ jobs:
           for old,new in [["private long sampleStart,drawSum,drawMax,lastMotion;","private long sampleStart,drawSum,drawMax,lastMotion,lastDraw,lastPowerCheck;"],["scheduled=true;postDelayed(tick,delay);","scheduled=true;if(delay<=16)postOnAnimation(tick);else postDelayed(tick,delay);"],["lastMotion=0;resetSample();schedule(1800);","lastMotion=0;lastDraw=0;lastPowerCheck=0;cadence.resetSamples();resetSample();schedule(1800);"],["        cadence.observe(duration/1e6);","        if(lastPowerCheck==0||now-lastPowerCheck>=5_000_000_000L){\n            android.os.PowerManager power=(android.os.PowerManager)getContext().getSystemService(Context.POWER_SERVICE);\n            boolean constrained=power!=null&&(power.isPowerSaveMode()||(android.os.Build.VERSION.SDK_INT>=29&&power.getCurrentThermalStatus()>=android.os.PowerManager.THERMAL_STATUS_MODERATE));\n            cadence.setPowerLimit(constrained);lastPowerCheck=now;\n        }\n        cadence.observe(duration/1e6,lastDraw==0?0:(now-lastDraw)/1e6);lastDraw=now;"]]:
               assert s.count(old)==1, 'Unexpected renderer anchor: '+old
               s=s.replace(old,new)
+          p.write_text(s,encoding='utf-8')
+          PY
+      - name: Precompute cast motion coefficients and pace redraws on vsync
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          root=Path('app/src/main/java/com/gemblade/skies')
+          shutil.copyfile('../../patches/PreparedMesh.java',root/'PreparedMesh.java')
+          p=root/'TitleScene.java'
+          s=p.read_text(encoding='utf-8')
+          for old,new in [["    private boolean motion=true,active=true,scheduled;","    private boolean motion=true,active=true,scheduled;\n    private long nextFrameNs;"],["            effects.invalidate();schedule(cadence.delayMillis());","            long now=SystemClock.elapsedRealtimeNanos();\n            long period=cadence.delayMillis()*1_000_000L;\n            if(nextFrameNs==0||now+2_000_000L>=nextFrameNs){\n                effects.invalidate();\n                nextFrameNs=nextFrameNs==0?now+period:Math.max(nextFrameNs+period,now+period/2);\n            }\n            schedule(0);"],["private void schedule(long delay){if(!scheduled&&canAnimateTitleEffects()){scheduled=true;if(delay<=16)postOnAnimation(tick);else postDelayed(tick,delay);}}","private void schedule(long delay){if(!scheduled&&canAnimateTitleEffects()){scheduled=true;if(delay==0)postOnAnimation(tick);else postDelayed(tick,delay);}}"],["scheduled=false;lastMotion=0;lastDraw=0;","scheduled=false;nextFrameNs=0;lastMotion=0;lastDraw=0;"],["        private final float[] verts,grid;","        private final float[] verts,grid;\n        private final PreparedMesh prepared;"],["            image=Bitmap.createBitmap(scene,x,y,w,h);","            prepared=new PreparedMesh(kind,grid);\n            image=Bitmap.createBitmap(scene,x,y,w,h);"],["            for(int i=0;i<grid.length;i+=2)CastMotion.vertex(kind,grid[i],grid[i+1],t,verts,i);","            prepared.evaluate(t,verts);"]]:
+              assert s.count(old)==1, 'Unexpected renderer anchor: '+old
+              s=s.replace(old,new)
+          p.write_text(s,encoding='utf-8')
+          p=Path('tools/check-layout.sh')
+          s=p.read_text(encoding='utf-8')
+          s+='\njavac --release 17 -cp "$OUT" -d "$OUT" app/src/main/java/com/gemblade/skies/PreparedMesh.java\njava -cp "$OUT" com.gemblade.skies.PreparedMesh\n'
           p.write_text(s,encoding='utf-8')
           PY
       - name: Verify pure Java layout
