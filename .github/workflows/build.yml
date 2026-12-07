@@ -993,6 +993,8 @@ jobs:
               if path.endswith('.py'):compile(s,str(p),'exec')
               p.write_text(s,encoding='utf-8')
           PY
+      - name: Integrate native character creation and local profile validation
+        run: python3 patches/character_creation.py source/GembladeSkies
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
