@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py', 'patches/check_static_cache_order.py', 'patches/generate_native_band.py']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py', 'patches/check_static_cache_order.py', 'patches/generate_native_band.py', 'patches/MeshBudget.java']
   workflow_dispatch:
 permissions:
   contents: read
@@ -764,6 +764,31 @@ jobs:
           s=p.read_text(encoding='utf-8')
           for old,new in [["    (OUT/'RENDER_RESULT.txt').write_text(","    for tag in ('864x1536','1080x2340','1080x2400'):\n        data=(OUT/f'motion-{tag}-render.txt').read_bytes()\n        rows=re.findall(rb'effects '+tag.encode()+rb' [^\\r\\n]*native_band_bytes=(\\d+) native_band_draws=(\\d+)',data)\n        assert rows and all(0<int(size)<=1814400 and int(draws)>0 for size,draws in rows), 'Native band evidence invalid '+tag\n    (OUT/'NATIVE_BAND_RESULT.txt').write_text('PASS: native cast band allocation bounded at 1814400 bytes and actually drawn in all three viewports; no fullscreen cache. Performance and visual acceptance measured separately.\\n',encoding='utf-8')\n    (OUT/'RENDER_RESULT.txt').write_text("]]:
               assert s.count(old)==1, 'Unexpected native band QA anchor'
+              s=s.replace(old,new)
+          compile(s,str(p),'exec')
+          p.write_text(s,encoding='utf-8')
+          PY
+      - name: Bound mesh tessellation and measure stage-specific render cost
+        working-directory: source/GembladeSkies
+        run: |
+          cp ../../patches/MeshBudget.java app/src/main/java/com/gemblade/skies/MeshBudget.java
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/com/gemblade/skies/TitleScene.java')
+          s=p.read_text(encoding='utf-8')
+          for old,new in [["    private long sampleStart,drawSum,drawMax,lastMotion,lastDraw,lastPowerCheck;","    private long sampleStart,drawSum,drawMax,lastMotion,lastDraw,lastPowerCheck;\n    private long meshNs,sparkNs,atmosphereNs,meshSum,sparkSum,atmosphereSum;"],["                effects.invalidate();\n                nextFrameNs=","                // All animated drawing is clipped to the cast band. Request damage only there.\n                effects.invalidate(0,Math.max(0,castTop()-2),getWidth(),Math.min(getHeight(),castBottom()+2));\n                nextFrameNs="],["    private void resetSample(){sampleStart=0;drawSum=0;drawMax=0;sampleCount=0;}","    private void resetSample(){sampleStart=0;drawSum=0;drawMax=0;sampleCount=0;meshSum=sparkSum=atmosphereSum=0;}"],["        sampleCount++;drawSum+=duration;drawMax=Math.max(drawMax,duration);","        sampleCount++;drawSum+=duration;drawMax=Math.max(drawMax,duration);\n        meshSum+=meshNs;sparkSum+=sparkNs;atmosphereSum+=atmosphereNs;"],["native_band_bytes=%d native_band_draws=%d\",getWidth()","native_band_bytes=%d native_band_draws=%d mesh_triangles=%d mesh_ms=%.3f spark_ms=%.3f atmosphere_ms=%.3f\",getWidth()"],["nativeBand.getAllocationByteCount(),nativeBandDraws));","nativeBand.getAllocationByteCount(),nativeBandDraws,MeshBudget.triangles(),meshSum/1e6/sampleCount,sparkSum/1e6/sampleCount,atmosphereSum/1e6/sampleCount));"],["nx=CastMotion.columns(r);ny=CastMotion.rows(r);","nx=MeshBudget.columns(kind);ny=MeshBudget.rows(kind);"],["        if(!motion||fit.scale()<=0)return;\n        float t=motionTime;","        meshNs=sparkNs=atmosphereNs=0;\n        if(!motion||fit.scale()<=0)return;\n        float t=motionTime;"],["        fairy.draw(c,t);\n        for(MeshPatch patch:patches)patch.draw(c,t);","        long begin=SystemClock.elapsedRealtimeNanos();\n        fairy.draw(c,t);\n        for(MeshPatch patch:patches)patch.draw(c,t);\n        long meshEnd=SystemClock.elapsedRealtimeNanos();meshNs=meshEnd-begin;"],["        c.restore();\n        c.save();c.translate(castLeft(),a);c.scale(scale,(b-a)/525f);c.translate(0,-410);\n        c.clipRect(0,410,864,935);atmosphere.draw(c,t);c.restore();","        long sparkEnd=SystemClock.elapsedRealtimeNanos();sparkNs=sparkEnd-meshEnd;\n        // Same transform and clip: no redundant canvas restore/save/translate/scale.\n        atmosphere.draw(c,t);\n        atmosphereNs=SystemClock.elapsedRealtimeNanos()-sparkEnd;c.restore();"]]:
+              assert s.count(old)==1, 'Unexpected mesh budget anchor: '+old
+              s=s.replace(old,new)
+          p.write_text(s,encoding='utf-8')
+          p=Path('tools/check-layout.sh')
+          s=p.read_text(encoding='utf-8')
+          assert 'com.gemblade.skies.MeshBudget' not in s
+          s+='\njavac --release 17 -cp "$OUT" -d "$OUT" app/src/main/java/com/gemblade/skies/MeshBudget.java\njava -cp "$OUT" com.gemblade.skies.MeshBudget\n'
+          p.write_text(s,encoding='utf-8')
+          p=Path('tools/emulator_check.py')
+          s=p.read_text(encoding='utf-8')
+          for old,new in [["    (OUT/'NATIVE_BAND_RESULT.txt').write_text(","    for tag in ('864x1536','1080x2340','1080x2400'):\n        data=(OUT/f'motion-{tag}-render.txt').read_bytes()\n        profiles=re.findall(rb'effects '+tag.encode()+rb' [^\\r\\n]*mean_draw_ms=([\\d.]+)[^\\r\\n]*mesh_triangles=(\\d+) mesh_ms=([\\d.]+) spark_ms=([\\d.]+) atmosphere_ms=([\\d.]+)',data)\n        assert profiles, 'Missing per-stage rendering profile '+tag\n        for total,triangles,mesh,spark,atmosphere in profiles:\n            assert int(triangles)==4944 and float(mesh)>0 and float(spark)>0 and float(atmosphere)>0\n            assert float(mesh)+float(spark)+float(atmosphere)<=float(total)+.02, 'Profile exceeds complete draw'\n    (OUT/'MESH_PROFILE_RESULT.txt').write_text('PASS: reduced mesh budget and measured per-stage CPU draw timings at three viewports; no display FPS or visual equivalence certification.\\n',encoding='utf-8')\n    (OUT/'NATIVE_BAND_RESULT.txt').write_text("]]:
+              assert s.count(old)==1, 'Unexpected mesh profiling QA anchor'
               s=s.replace(old,new)
           compile(s,str(p),'exec')
           p.write_text(s,encoding='utf-8')
