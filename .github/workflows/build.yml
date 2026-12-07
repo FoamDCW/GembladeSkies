@@ -404,11 +404,16 @@ jobs:
           archive=out/'GembladeSkies_TitleScreen_0.1.0_Updated_Source.zip'
           files=sorted(p for p in root.rglob('*') if p.is_file())
           assert files and not any('build' in p.relative_to(root).parts or '.gradle' in p.relative_to(root).parts for p in files)
+          directories=sorted(p for p in root.rglob('*') if p.is_dir())
+          assert not any('build' in p.relative_to(root).parts or '.gradle' in p.relative_to(root).parts for p in directories)
           with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
+              for p in directories:
+                  z.write(p,Path('GembladeSkies')/p.relative_to(root))
               for p in files:
                   z.write(p,Path('GembladeSkies')/p.relative_to(root))
           with zipfile.ZipFile(archive) as z:
               assert z.testzip() is None
+              assert all((Path('GembladeSkies')/p.relative_to(root)).as_posix()+'/' in z.namelist() for p in directories), 'Archive missing source directories'
               assert 'GembladeSkies/app/src/main/res/values-v27/styles.xml' in z.namelist()
               assert 'GembladeSkies/.github/workflows/build.yml' in z.namelist()
           (out/'source-sha256.txt').write_text(hashlib.sha256(archive.read_bytes()).hexdigest()+'  '+archive.name+'\n',encoding='utf-8')
