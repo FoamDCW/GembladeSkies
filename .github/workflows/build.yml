@@ -122,6 +122,61 @@ jobs:
           s=s[:start]+new+s[end:]
           p.write_text(s,encoding='utf-8')
           PY
+      - name: Refine crystal button bevels and specular facets
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/com/gemblade/skies/CrystalFrame.java')
+          s=p.read_text(encoding='utf-8')
+          old='float rim=Math.max(2,5.8f*u);'
+          # Existing geometry declares rim in the same statement as the cut.
+          if old not in s:
+              old='float rim=Math.max(2,5.8f*u);'
+          assert s.count(old)==1
+          s=s.replace(old,'float rim=Math.max(2,5.2f*u);')
+          old='float side=primary?w*.07f:1;'
+          assert s.count(old)==1
+          s=s.replace(old,'float side=primary?w*.055f:1;')
+          old='new int[]{0xfffff8c9,0xffdf9b29,0xff71410d,0xfff9cf5b,0xfffff8c0,0xff9c4d08}'
+          assert s.count(old)==1
+          s=s.replace(old,'new int[]{0xfffffbe4,0xffffd769,0xffa65808,0xff592b04,0xffffb52e,0xfffff1ae,0xffb4610b}')
+          old='        float v=2*rim;'
+          assert s.count(old)==1
+          s=s.replace(old,'''        float fine=Math.max(1f,u*.65f);
+                  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(fine);
+                  p.setColor(0xffffedaf);
+                  c.drawPath(plate(side+rim*.42f,inset+rim*.42f,w-2*(side+rim*.42f),ph-rim*.84f,cut*.96f),p);
+                  p.setColor(0xff713405);
+                  c.drawPath(plate(side+rim*1.55f,inset+rim*1.55f,w-2*(side+rim*1.55f),ph-rim*3.1f,cut*.83f),p);
+                  p.setStyle(Paint.Style.FILL);
+                  float v=2*rim;''')
+          start=s.index('        c.save();c.clipPath(panel);')
+          end=s.index('        p.setStyle(Paint.Style.STROKE);',start)
+          s=s[:start]+'''        c.save();c.clipPath(panel);
+                  float y0=inset+v,y1=inset+ph-v,mid=(y0+y1)/2f;
+                  float edge=side+v,span=w-2*edge;
+                  Path facet=new Path();
+                  facet.moveTo(edge,y0);facet.lineTo(edge+span*.30f,y0);
+                  facet.lineTo(edge+span*.17f,mid);facet.lineTo(edge,mid);facet.close();
+                  p.setColor(primary?0x55a5faff:0x255ad9ff);c.drawPath(facet,p);
+                  c.save();c.scale(-1,1,w/2,h/2);c.drawPath(facet,p);c.restore();
+                  facet.reset();facet.moveTo(edge,mid);facet.lineTo(edge+span*.17f,mid);
+                  facet.lineTo(edge+span*.30f,y1);facet.lineTo(edge,y1);facet.close();
+                  p.setColor(primary?0x44002b8c:0x33000d35);c.drawPath(facet,p);
+                  c.save();c.scale(-1,1,w/2,h/2);c.drawPath(facet,p);c.restore();
+                  p.setColor(0x8878f3ff);p.setStrokeWidth(Math.max(1,u*.65f));
+                  c.drawLine(edge+span*.30f,y0,edge+span*.17f,mid,p);
+                  c.drawLine(edge+span*.17f,mid,edge+span*.30f,y1,p);
+                  c.drawLine(w-edge-span*.30f,y0,w-edge-span*.17f,mid,p);
+                  c.drawLine(w-edge-span*.17f,mid,w-edge-span*.30f,y1,p);
+                  p.setShader(new LinearGradient(edge,0,w-edge,0,new int[]{0x0036dbff,0xccb9ffff,0x0036dbff},null,Shader.TileMode.CLAMP));
+                  p.setAlpha(255);c.drawRect(edge,y0+fine,w-edge,y0+fine*2,p);
+                  c.drawRect(edge,y1-fine*2,w-edge,y1-fine,p);p.setShader(null);
+                  c.restore();
+          '''+s[end:]
+          p.write_text(s,encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
