@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py', 'patches/check_static_cache_order.py', 'patches/generate_native_band.py', 'patches/MeshBudget.java', 'patches/SparseMesh.java', 'patches/TitleResources.java', 'patches/TitleLoading.java', 'patches/RendererMemo.java', 'patches/generate_loading_scenes.py', 'patches/DebugCapture.java', 'patches/GameLoadingAtmosphere.java', 'game-loading-reference.webp']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py', 'patches/check_static_cache_order.py', 'patches/generate_native_band.py', 'patches/MeshBudget.java', 'patches/SparseMesh.java', 'patches/TitleResources.java', 'patches/TitleLoading.java', 'patches/RendererMemo.java', 'patches/generate_loading_scenes.py', 'patches/DebugCapture.java', 'patches/GameLoadingAtmosphere.java', 'game-loading-reference.webp', 'patches/align_game_loading_scene.py', 'patches/SceneBands.java']
   workflow_dispatch:
 permissions:
   contents: read
@@ -975,6 +975,23 @@ jobs:
           s=s.replace(old,new)
           compile(s,str(p),'exec')
           p.write_text(s,encoding='utf-8')
+          PY
+      - name: Align cast-free Game Loading to the shared title scene
+        working-directory: source/GembladeSkies
+        run: |
+          cp ../../patches/align_game_loading_scene.py tools/align_game_loading_scene.py
+          cp ../../patches/SceneBands.java app/src/main/java/com/gemblade/skies/SceneBands.java
+          "$RUNNER_TEMP/fairy-venv/bin/python" tools/align_game_loading_scene.py app/src/main/res/drawable-nodpi
+          python3 - <<'PY'
+          from pathlib import Path
+          for path,changes in [["app/src/main/java/com/gemblade/skies/TitleScene.java",[["    private final Rect topSource=new Rect(0,0,864,410),castSource=new Rect(0,410,864,935),bottomSource=new Rect(0,935,864,1536),bandSource=new Rect(0,0,864,525);\n    private final Rect topDest=new Rect(),bottomDest=new Rect();\n    private final RectF castDest=new RectF();","    private final SceneBands bands=new SceneBands();"],["    private float castScale(){return getWidth()/864f;}\n    private float castLeft(){return (getWidth()-864*castScale())*.5f;}\n    private int castTop(){\n        float center=fit.y()+672.5f*fit.scale();\n        int h=Math.round(525*castScale());\n        return Math.max(0,Math.min(getHeight()-h,Math.round(center-h*.5f)));\n    }\n    private int castBottom(){return castTop()+Math.round(525*castScale());}","    private float castScale(){return SceneBands.scale(getWidth());}\n    private float castLeft(){return SceneBands.left(getWidth());}\n    private int castTop(){return SceneBands.top(fit,getWidth(),getHeight());}\n    private int castBottom(){return SceneBands.bottom(fit,getWidth(),getHeight());}"],["        float scale=castScale();\n        int a=castTop(),b=castBottom();\n        p.setAlpha(255);p.setShader(null);p.setAntiAlias(false);\n        topDest.set(0,0,getWidth(),a);bottomDest.set(0,b,getWidth(),getHeight());\n        castDest.set(castLeft(),a,castLeft()+864*scale,b);\n        c.drawBitmap(scene,topSource,topDest,p);\n        // Two static plates are already composed in original artwork coordinates.\n        if(motion){c.drawBitmap(nativeBand,bandSource,castDest,p);nativeBandDraws++;}\n        else c.drawBitmap(scene,castSource,castDest,p);\n        c.drawBitmap(scene,bottomSource,bottomDest,p);\n        p.setAntiAlias(true);","        bands.draw(c,scene,motion?nativeBand:null,fit,getWidth(),getHeight(),p);\n        if(motion)nativeBandDraws++;"]]],["app/src/main/java/com/gemblade/skies/MainActivity.java",[["        final android.graphics.Bitmap logo=titleAssets.image(R.drawable.title_logo),frame=titleAssets.image(R.drawable.title_start_premium);","        final android.graphics.Bitmap logo=titleAssets.image(R.drawable.title_logo),frame=titleAssets.image(R.drawable.title_start_premium),titleReference=titleAssets.image(R.drawable.title_cast_scene);"],["if(sky.getWidth()!=702||sky.getHeight()!=1536)","if(sky.getWidth()!=864||sky.getHeight()!=1536)"],["                loaderHandler.post(()->{if(gameCurrent(token)){gameLoading.artwork(sky,logo,frame);","                if(capture)SceneBands.verifyAligned(titleReference,sky);\n                loaderHandler.post(()->{if(gameCurrent(token)){gameLoading.artwork(sky,logo,frame);"]]],["tools/emulator_check.py",[["    assert b'gate_ready' in game_log and b'returned_to_title' in game_log\n","    assert b'gate_ready' in game_log and b'returned_to_title' in game_log\n    shared=adb('logcat','-d','-s','GembladeSharedScene:I','*:S')\n    (OUT/'shared-scene-log.txt').write_bytes(shared)\n    assert b'PASS width=864 height=1536 shared_rows=876' in shared, 'Aligned scene asset mismatch'\n    (OUT/'SHARED_SCENE_RESULT.txt').write_text('PASS: common 864x1536 scene geometry and exact decoded upper/lower shared rows; cast-removal area visually reviewed separately.\\n',encoding='utf-8')\n"]]]]:
+              p=Path(path)
+              s=p.read_text(encoding='utf-8')
+              for old,new in changes:
+                  assert s.count(old)==1, 'Unexpected shared scene anchor '+path+': '+old
+                  s=s.replace(old,new)
+              if path.endswith('.py'):compile(s,str(p),'exec')
+              p.write_text(s,encoding='utf-8')
           PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies

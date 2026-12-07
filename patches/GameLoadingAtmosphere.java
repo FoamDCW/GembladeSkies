@@ -2,7 +2,7 @@ package com.gemblade.skies;
 
 import android.graphics.*;
 
-/** Independent atmospheric overlays for the user-supplied 702x1536 Game Loading art.
+/** Independent atmospheric overlays in the shared 864x1536 title coordinates.
  * Same visual vocabulary as TitleAtmosphere, but anchored to this scene's actual waterfalls.
  * No meshes, background copies or per-frame bitmap allocations.
  */
@@ -10,20 +10,24 @@ final class GameLoadingAtmosphere {
     private final Bitmap cloud;
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final RectF dst=new RectF();
-    private static final float[][] STARS={{234,61},{347,22},{409,99},{503,200},{173,351},{527,421},{18,836},{678,931}};
+    private static final float[][] STARS={{288,61},{427,22},{503,99},{619,200},{213,351},{649,421},{22,836},{834,931}};
     GameLoadingAtmosphere(Bitmap cloud){this.cloud=cloud;}
     private static float wrap(float v){return v-(float)Math.floor(v);}
     private static float sin(double v){return (float)Math.sin(v);}
-    void draw(Canvas c,float time){
-        // Wisps move across open sky and cloud banks, not through the logo or UI.
-        mist(c,time,107,287,591,445,.0f);
-        mist(c,time,115,734,572,816,.51f);
-        water(c,time,18,53,544,648,0f);
-        water(c,time,575,625,568,752,.27f);
+    void drawBand(Canvas c,float time,int band){
+        final float low=band==0?0:band==1?410:935,high=band==0?410:band==1?935:1536;
+        // Match the title waterfall and cloud anchors, then clip to the shared band.
+        if(band==0)mist(c,time,125,287,725,405,0f);
+        if(band==1){
+            mist(c,time,95,410,690,462,.51f);
+            water(c,time,22,60,488,629,0f);
+            water(c,time,727,766,512,638,.27f);
+        }
         p.setShader(null);p.setStyle(Paint.Style.FILL);
         for(int i=0;i<14;i++){
             float phase=wrap(time*.055f+i/14f);
-            float x=22+(i*137+33)%657+22*sin(time*.63+i*1.8),y=275+phase*1120;
+            float x=27+(i*169+41)%808+27*sin(time*.63+i*1.8),y=275+phase*1120;
+            if(y<low-12||y>high+12)continue;
             int alpha=(int)(148*sin(Math.PI*phase));
             c.save();c.rotate(time*24+i*31,x,y);
             p.setColor(Color.argb(alpha,255,115,188));
@@ -33,6 +37,7 @@ final class GameLoadingAtmosphere {
         }
         for(int i=0;i<STARS.length;i++){
             float x=STARS[i][0],y=STARS[i][1];
+            if(y<low-12||y>high+12)continue;
             float pulse=.5f+.5f*sin(time*2.5+i*1.37);
             float radius=1.1f+2.2f*pulse;
             p.setColor(Color.argb((int)(30+110*pulse),109,216,255));

@@ -14,7 +14,7 @@ final class TitleLoading extends FrameLayout {
     private final CrystalProgress progress;
     private final Button retry;
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-    private final Rect topSrc=new Rect(0,0,864,410),castSrc=new Rect(0,410,864,935),bottomSrc=new Rect(0,935,864,1536);
+    private final SceneBands bands=new SceneBands();
     private final RectF dst=new RectF(),panel=new RectF();
     private final CrystalFrame fallback=new CrystalFrame(false,true);
     private TitleLayout.Fit fit=new TitleLayout.Fit(0,0,0);
@@ -93,12 +93,9 @@ final class TitleLoading extends FrameLayout {
     @Override protected void onDetachedFromWindow(){if(gameMode)stopGameFx();super.onDetachedFromWindow();}
     @Override protected void onWindowVisibilityChanged(int visibility){super.onWindowVisibilityChanged(visibility);refreshGameFx();}
     private void drawGameScene(Canvas c){
-        // User source is 702x1536. Keep the entire supplied composition visible,
-        // including the bridge and foreground; no cropping or synthetic tiles.
-        dst.set(0,0,getWidth(),getHeight());c.drawBitmap(scene,null,dst,p);
+        bands.draw(c,scene,null,fit,getWidth(),getHeight(),p);
         if(gameFx!=null&&gameMotion){
-            c.save();c.scale(getWidth()/702f,getHeight()/1536f);
-            gameFx.draw(c,fxPhaseMs*.001f);c.restore();
+            SceneBands.drawGameFx(c,gameFx,fxPhaseMs*.001f,fit,getWidth(),getHeight());
             if(canAnimateGame()&&fxPhaseMs>0&&fxLastDraw!=fxPhaseMs){
                 fxLastDraw=fxPhaseMs;fxFrames++;
                 if(fxFrames<=2)android.util.Log.i("GembladeGameFx","frame="+fxFrames+" phase_ms="+fxPhaseMs);
@@ -131,13 +128,7 @@ final class TitleLoading extends FrameLayout {
         super.onDraw(c);
         if(scene!=null&&fit.scale()>0&&gameMode){drawGameScene(c);}
         else if(scene!=null&&fit.scale()>0){
-            // Match the title scene's three-band fit; preserve cast proportions at every aspect ratio.
-            float scale=getWidth()/864f;
-            int height=Math.round(525*scale);
-            int a=Math.max(0,Math.min(getHeight()-height,Math.round(fit.y()+672.5f*fit.scale()-height*.5f))),end=a+height;
-            dst.set(0,0,getWidth(),a);c.drawBitmap(scene,topSrc,dst,p);
-            dst.set(0,a,getWidth(),end);c.drawBitmap(scene,castSrc,dst,p);
-            dst.set(0,end,getWidth(),getHeight());c.drawBitmap(scene,bottomSrc,dst,p);
+            bands.draw(c,scene,null,fit,getWidth(),getHeight(),p);
         }
         if(logo!=null&&fit.scale()>0){
             TitleLayout.Box q=fit.map(TitleLayout.LOGO);
