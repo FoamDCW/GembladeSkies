@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java']
   workflow_dispatch:
 permissions:
   contents: read
@@ -672,6 +672,21 @@ jobs:
           s=s.replace(old,"    render=adb('logcat','-d','-s','GembladeRender:I','*:S')\n    (OUT/'render-log.txt').write_bytes(render)\n    for tag in ('864x1536','1080x2340','1080x2400'):\n        data=(OUT/f'motion-{tag}-render.txt').read_bytes()\n        assert re.search(rb'effects '+tag.encode()+rb' redraw_hz=[0-9.]+ mean_draw_ms=[0-9.]+',data), 'Missing measured redraw sample '+tag\n    (OUT/'RENDER_RESULT.txt').write_text('PASS: measured effect redraw cadence and CPU draw duration at three viewports; emulator thermal/battery snapshots collected; not display FPS or physical-device acceptance.\\n',encoding='utf-8')\n"+old)
           s=s.replace('20-second foreground observation per viewport','60-second foreground observation per viewport')
           compile(s,str(p),'exec')
+          p.write_text(s,encoding='utf-8')
+          PY
+      - name: Add vsync fast tier and power aware cadence limits
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          root=Path('app/src/main/java/com/gemblade/skies')
+          shutil.copyfile('../../patches/AdaptiveRenderCadence.java',root/'RenderCadence.java')
+          p=root/'TitleScene.java'
+          s=p.read_text(encoding='utf-8')
+          for old,new in [["private long sampleStart,drawSum,drawMax,lastMotion;","private long sampleStart,drawSum,drawMax,lastMotion,lastDraw,lastPowerCheck;"],["scheduled=true;postDelayed(tick,delay);","scheduled=true;if(delay<=16)postOnAnimation(tick);else postDelayed(tick,delay);"],["lastMotion=0;resetSample();schedule(1800);","lastMotion=0;lastDraw=0;lastPowerCheck=0;cadence.resetSamples();resetSample();schedule(1800);"],["        cadence.observe(duration/1e6);","        if(lastPowerCheck==0||now-lastPowerCheck>=5_000_000_000L){\n            android.os.PowerManager power=(android.os.PowerManager)getContext().getSystemService(Context.POWER_SERVICE);\n            boolean constrained=power!=null&&(power.isPowerSaveMode()||(android.os.Build.VERSION.SDK_INT>=29&&power.getCurrentThermalStatus()>=android.os.PowerManager.THERMAL_STATUS_MODERATE));\n            cadence.setPowerLimit(constrained);lastPowerCheck=now;\n        }\n        cadence.observe(duration/1e6,lastDraw==0?0:(now-lastDraw)/1e6);lastDraw=now;"]]:
+              assert s.count(old)==1, 'Unexpected renderer anchor: '+old
+              s=s.replace(old,new)
           p.write_text(s,encoding='utf-8')
           PY
       - name: Verify pure Java layout
