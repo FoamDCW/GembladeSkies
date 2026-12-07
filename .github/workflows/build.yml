@@ -184,6 +184,62 @@ jobs:
           '''+s[end:]
           p.write_text(s,encoding='utf-8')
           PY
+      - name: Anchor title controls to top and bottom safe areas
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('app/src/main/java/com/gemblade/skies')
+          p=root/'TitleLayout.java'
+          s=p.read_text(encoding='utf-8')
+          old='''    public record Fit(float scale,float x,float y) {
+                  public Box map(Box b){return new Box(x+b.left*scale,y+b.top*scale,x+b.right*scale,y+b.bottom*scale);}
+              }'''
+          start=s.index('    public record Fit(')
+          end=s.index('    public static Fit fit(',start)
+          new='''    public record Fit(float scale,float x,float y,float extraY) {
+                  public Fit(float scale,float x,float y){this(scale,x,y,0);}
+                  public Box map(Box b){
+                      float shift=(b.equals(LOGO)||b.equals(VERSION))?-extraY:
+                          (b.equals(START)||b.equals(SETTINGS)||b.equals(INFO))?extraY:0;
+                      return new Box(x+b.left*scale,y+b.top*scale+shift,x+b.right*scale,y+b.bottom*scale+shift);
+                  }
+              }
+          '''
+          s=s[:start]+new+s[end:]
+          old='return new Fit(s,l+(aw-WIDTH*s)/2f,t+(ah-HEIGHT*s)/2f);'
+          assert s.count(old)==1
+          s=s.replace(old,'return new Fit(s,l+(aw-WIDTH*s)/2f,t+(ah-HEIGHT*s)/2f,Math.max(0,(ah-HEIGHT*s)/2f));')
+          p.write_text(s,encoding='utf-8')
+          p=root/'TitleScene.java'
+          s=p.read_text(encoding='utf-8')
+          assert s.count('private final Bitmap environment, composition, cloud;')==1
+          s=s.replace('private final Bitmap environment, composition, cloud;','private final Bitmap environment, composition, cloud, logo;')
+          assert s.count('Bitmap hero=decode(R.drawable.hero_title),logo=decode(R.drawable.title_logo);')==1
+          s=s.replace('Bitmap hero=decode(R.drawable.hero_title),logo=decode(R.drawable.title_logo);','Bitmap hero=decode(R.drawable.hero_title); logo=decode(R.drawable.title_logo);')
+          assert s.count('        bitmap(canvas,logo,TitleLayout.LOGO);')==1
+          s=s.replace('        bitmap(canvas,logo,TitleLayout.LOGO);','')
+          old='c.drawBitmap(composition,null,rect,p);'
+          assert s.count(old)==1
+          s=s.replace(old,old+'\n                  bitmap(c,logo,fit.map(TitleLayout.LOGO));')
+          p.write_text(s,encoding='utf-8')
+          p=Path('tools/LayoutCheck.java')
+          s=p.read_text(encoding='utf-8')
+          old='System.out.printf("%dx%d scale %.4f safe area OK%n",d[0],d[1],f.scale());'
+          assert s.count(old)==1
+          new='''var top=f.map(TitleLayout.LOGO);
+                      var hero=f.map(TitleLayout.HERO);
+                      var start=f.map(TitleLayout.START);
+                      var info=f.map(TitleLayout.INFO);
+                      require(Math.abs(top.top()-(d[3]+TitleLayout.LOGO.top()*f.scale()))<.02,"logo top anchor");
+                      require(Math.abs(info.bottom()-(d[1]-d[5]-(TitleLayout.HEIGHT-TitleLayout.INFO.bottom())*f.scale()))<.02,"info bottom anchor");
+                      require(top.bottom()<=hero.top(),"logo and hero overlap");
+                      require(hero.bottom()<=start.top(),"hero and start overlap");
+                      checks+=4;
+                      '''+old
+          s=s.replace(old,new)
+          p.write_text(s,encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
