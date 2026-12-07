@@ -547,6 +547,22 @@ jobs:
           assert 'version.setTypeface(Typeface.DEFAULT,Typeface.BOLD)' in s, 'Version badge Typeface changed'
           print('Version badge and title buttons use Android DEFAULT Bold; gold icons and native touch targets retained.')
           PY
+      - name: Recover identified Pixel Launcher ANR without masking game failures
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tools/emulator_check.py')
+          s=p.read_text(encoding='utf-8')
+          marker='def wait_node(name, pred):'
+          assert s.count(marker)==1
+          s=s.replace(marker,"launcher_recoveries=0\ndef recover_launcher_dialog(root):\n    global launcher_recoveries\n    # Only a specifically identified Android system dialog for the Pixel Launcher.\n    # Never dismiss a game error dialog or clear game ANR/crash events.\n    nodes=[n.attrib for n in root.iter('node')]\n    title=next((n for n in nodes if n.get('package')=='android' and n.get('resource-id')=='android:id/alertTitle' and n.get('text')==\"Pixel Launcher isn't responding\"),None)\n    close=next((n for n in nodes if n.get('package')=='android' and n.get('resource-id')=='android:id/aerr_close' and n.get('text')=='Close app' and n.get('clickable')=='true'),None)\n    if title is None or close is None or launcher_recoveries>=2:\n        return False\n    events=adb('logcat','-b','events','-d')\n    assert not any((b'am_anr' in line or b'am_crash' in line) and PKG.encode() in line for line in events.splitlines()), 'Game ANR/crash before launcher recovery'\n    last=shell('dumpsys','activity','lastanr')\n    assert b'com.google.android.apps.nexuslauncher' in last, 'Launcher ANR identity unconfirmed'\n    launcher_recoveries+=1\n    tag='launcher-recovery-'+str(launcher_recoveries)\n    (OUT/(tag+'.xml')).write_bytes(ET.tostring(root,encoding='utf-8'))\n    (OUT/(tag+'-lastanr.txt')).write_bytes(last)\n    (OUT/(tag+'-events.txt')).write_bytes(events)\n    shot(tag)\n    tap(close)\n    shell('am','start','-W','-n',PKG+'/.MainActivity')\n    time.sleep(2)\n    print('Recovered identified Pixel Launcher dialog; game checks remain mandatory',flush=True)\n    return True\n\n"+marker)
+          old="        for n in root.iter('node'):\n            if pred(n.attrib): return n.attrib"
+          assert s.count(old)==1
+          s=s.replace(old,"        if name=='start_game' and recover_launcher_dialog(root):\n            continue\n        for n in root.iter('node'):\n            if pred(n.attrib): return n.attrib")
+          compile(s,str(p),'exec')
+          p.write_text(s,encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
