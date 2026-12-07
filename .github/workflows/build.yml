@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -706,6 +706,25 @@ jobs:
           p=Path('tools/check-layout.sh')
           s=p.read_text(encoding='utf-8')
           s+='\njavac --release 17 -cp "$OUT" -d "$OUT" app/src/main/java/com/gemblade/skies/PreparedMesh.java\njava -cp "$OUT" com.gemblade.skies.PreparedMesh\n'
+          p.write_text(s,encoding='utf-8')
+          PY
+      - name: Isolate fairy alpha sprite from stationary background plate
+        working-directory: source/GembladeSkies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fairy-venv"
+          "$RUNNER_TEMP/fairy-venv/bin/pip" -q install 'opencv-python-headless==4.13.0.92' 'numpy==2.3.5' 'Pillow==12.3.0'
+          cp ../../patches/generate_fairy_layer.py tools/generate_fairy_layer.py
+          "$RUNNER_TEMP/fairy-venv/bin/python" tools/generate_fairy_layer.py app/src/main/res/drawable-nodpi
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          root=Path('app/src/main/java/com/gemblade/skies')
+          shutil.copyfile('../../patches/FairyLayer.java',root/'FairyLayer.java')
+          p=root/'TitleScene.java'
+          s=p.read_text(encoding='utf-8')
+          for old,new in [["    private final MeshPatch[] patches;","    private final MeshPatch[] patches;\n    private final FairyLayer fairy;"],["        patches=new MeshPatch[CastMotion.PATCHES.length];\n        for(int i=0;i<patches.length;i++)patches[i]=new MeshPatch(i);","        fairy=new FairyLayer(decode(R.drawable.title_fairy_clean),decode(R.drawable.title_fairy_sprite));\n        patches=new MeshPatch[CastMotion.PATCHES.length-1];\n        for(int i=0;i<patches.length;i++)patches[i]=new MeshPatch(i+1);"],["        for(MeshPatch patch:patches)patch.draw(c,t);","        for(MeshPatch patch:patches)patch.draw(c,t);\n        fairy.draw(c,t);"],["y=710-85*z+5.2f*(float)Math.sin(t*1.8f);","y=710-85*z+4f*(float)Math.sin(t*1.8f);"]]:
+              assert s.count(old)==1, 'Unexpected fairy anchor: '+old
+              s=s.replace(old,new)
           p.write_text(s,encoding='utf-8')
           PY
       - name: Verify pure Java layout
