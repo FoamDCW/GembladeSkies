@@ -52,3 +52,5 @@ Run 18 was the previous verified debug APK/source baseline, including strict ZIP
 - Integration commit `55f564da3e0957959c3e0e532b0d23322ca2ca5f` adds hash-verified overlay processing and auto-trigger on upload. Upload this ZIP to the repository root on main; no new APK or screenshot exists yet. Build 19 remains verified baseline. No next screen authorized.
 
 - Run [47749385678](https://github.com/FoamDCW/GembladeSkies/actions/runs/47749385678), commit `6a00c49398c8fa62920f1bbed5bb687de5570ad2`: uploaded overlay present (485099 bytes). Attempt 1 failed in ~4 seconds with no job steps, no artifacts; job log endpoint returned BlobNotFound. Cause undetermined; no evidence of compilation failure. Failed-job retry requested successfully; current run status completed, attempt 2. No code/asset changes made in this retry. Run 19 remains verified baseline.
+
+- Attempt 2 also failed before any reported job step; build job 146398842252, log endpoint BlobNotFound, emulator skipped. No APK verified. Check the Actions run/job annotations and account Actions billing/runner availability before further retries; specific cause not confirmed.
