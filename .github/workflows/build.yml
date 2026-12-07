@@ -872,6 +872,25 @@ jobs:
           compile(s,str(p),'exec')
           p.write_text(s,encoding='utf-8')
           PY
+      - name: Match initial loading to approved fantasy artwork and capture real progress
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/src/main/java/com/gemblade/skies/MainActivity.java')
+          s=p.read_text(encoding='utf-8')
+          for old,new in [["final android.content.Context resources=getApplicationContext();","final android.content.Context resources=getApplicationContext();\n            final boolean captureLoading=BuildConfig.DEBUG&&getIntent().getBooleanExtra(\"capture_loading\",false);"],["if(current(token)){loadedSteps=done;loading.update(done,label);android.util.Log.i(\"GembladeLoad\",\"step=\"+done+\" generation=\"+token);}","if(current(token)){loadedSteps=done;loading.update(done,label);android.util.Log.i(\"GembladeLoad\",\"step=\"+done+\" generation=\"+token);if(captureLoading&&done==18)android.util.Log.i(\"GembladeLoad\",\"capture_ready step=18\");}"],["                    }));\n                    loaderHandler.post(()->{if(current(token)){prepared=result;waitForAudio(token);}});","                    }),(scene,logo,frame)->loaderHandler.post(()->{if(current(token))loading.artwork(scene,logo,frame);}),captureLoading);\n                    loaderHandler.post(()->{if(current(token)){prepared=result;waitForAudio(token);}});"]]:
+              assert s.count(old)==1, 'Unexpected loading artwork anchor '+old
+              s=s.replace(old,new)
+          p.write_text(s,encoding='utf-8')
+          p=Path('tools/emulator_check.py')
+          s=p.read_text(encoding='utf-8')
+          for old,new in [["def launch():\n    shell('am','start','-W','-n',PKG+'/.MainActivity')","def launch(capture=False):\n    args=['am','start','-W','-n',PKG+'/.MainActivity']\n    if capture:args+=['--ez','capture_loading','true']\n    shell(*args)\n    if capture:\n        for _ in range(40):\n            if b'capture_ready step=18' in adb('logcat','-d','-s','GembladeLoad:I','*:S'):break\n            time.sleep(.15)\n        else:raise AssertionError('Loading screenshot milestone not observed')\n        time.sleep(.25)\n        shot('00-initial-loading')\n        tree=ui('00-initial-loading')\n        nodes=[n.attrib for n in tree.iter('node')]\n        assert any(n.get('text')=='กำลังโหลดทรัพยากร...' for n in nodes), 'Loading heading missing'\n        assert any(n.get('text','').endswith('(66%)') for n in nodes), 'Real 18/27 progress missing'\n        assert any(n.get('content-desc')=='ความคืบหน้าการโหลดทรัพยากร 66%' for n in nodes), 'Loading accessibility missing'\n        assert not any(n.get('resource-id')==PKG+':id/start_game' for n in nodes), 'Menu visible during loading'\n        (OUT/'LOADING_UI_RESULT.txt').write_text('PASS: actual emulator screenshot and accessible real 18/27 progress before title; debug-only capture hold. Normal launches have no forced wait.\\n',encoding='utf-8')"],["    adb('install','-r',sys.argv[1]);shell('pm','clear',PKG);launch()","    adb('install','-r',sys.argv[1]);shell('pm','clear',PKG);launch(capture=True)"]]:
+              assert s.count(old)==1, 'Unexpected loading screenshot anchor '+old
+              s=s.replace(old,new)
+          compile(s,str(p),'exec')
+          p.write_text(s,encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh

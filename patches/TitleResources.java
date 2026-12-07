@@ -8,6 +8,7 @@ import android.os.SystemClock;
 /** Worker-owned until published to the main thread; no Android Views created here. */
 final class TitleResources {
     interface Progress {void step(int done,String label);}
+    interface Preview {void ready(Bitmap scene,Bitmap logo,Bitmap frame);}
     static final int TOTAL=27;
     private final SparseArray<Bitmap> images=new SparseArray<>();
     final SparseMesh[] sparse=new SparseMesh[7];
@@ -16,20 +17,23 @@ final class TitleResources {
     private static final int[] PLATES={R.drawable.title_cast_1_clean,R.drawable.title_cast_2_clean,R.drawable.title_cast_3_clean,R.drawable.title_cast_4_clean,R.drawable.title_cast_5_clean,R.drawable.title_cast_6_clean};
     private static void check() throws InterruptedException {if(Thread.currentThread().isInterrupted())throw new InterruptedException();}
     Bitmap image(int id){Bitmap b=images.get(id);if(b==null)throw new IllegalStateException("Resource not prepared "+id);return b;}
-    static TitleResources load(android.content.Context context,Progress progress) throws InterruptedException {
+    static TitleResources load(android.content.Context context,Progress progress,Preview preview,boolean captureLoading) throws InterruptedException {
         Resources res=context.getResources();
         RendererMemo memo=new RendererMemo(context);
         TitleResources out=new TitleResources();
-        int[] ids={R.drawable.title_cast_scene,R.drawable.title_cast_native_band,R.drawable.title_logo,R.drawable.cloud_fx,R.drawable.title_fairy_sprite,
+        int[] ids={R.drawable.title_cast_scene,R.drawable.title_logo,R.drawable.title_start_premium,R.drawable.title_cast_native_band,R.drawable.cloud_fx,R.drawable.title_fairy_sprite,
             SPRITES[0],SPRITES[1],SPRITES[2],SPRITES[3],SPRITES[4],SPRITES[5],
-            PLATES[0],PLATES[1],PLATES[2],PLATES[4],PLATES[5],R.drawable.title_start_premium,R.drawable.title_secondary_premium};
+            PLATES[0],PLATES[1],PLATES[2],PLATES[4],PLATES[5],R.drawable.title_secondary_premium};
         int done=0;
         for(int id:ids){
             check();
             BitmapFactory.Options o=new BitmapFactory.Options();o.inScaled=false;
             Bitmap b=BitmapFactory.decodeResource(res,id,o);
             if(b==null)throw new IllegalStateException("Missing resource "+id);
-            out.images.put(id,b);progress.step(++done,"กำลังเตรียมภาพและฉาก");
+            out.images.put(id,b);progress.step(++done,done==18?"เตรียมภาพและฉากแล้ว":"กำลังเตรียมภาพและฉาก");
+            if(done==3)preview.ready(out.image(R.drawable.title_cast_scene),out.image(R.drawable.title_logo),out.image(R.drawable.title_start_premium));
+            // Explicit debug screenshot capture only; real 18/27 milestone, no normal-launch wait.
+            if(done==18&&captureLoading)Thread.sleep(7000);
         }
         check();
         out.fairy=new FairyLayer(out.image(R.drawable.title_fairy_sprite),memo);
