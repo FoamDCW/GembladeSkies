@@ -93,32 +93,39 @@ jobs:
           assert s.count(old)==1, 'Unexpected crystal frame implementation'
           p.write_text(s.replace(old,new),encoding='utf-8')
           PY
-      - name: Extend title backdrop continuously into safe area margins
+      - name: Adapt sky and floor bands to viewport without reflected duplicates
         working-directory: source/GembladeSkies
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p=Path('app/src/main/java/com/gemblade/skies/TitleScene.java')
           s=p.read_text(encoding='utf-8')
-          old='''            float cover=Math.max(getWidth()/(float)environment.getWidth(),getHeight()/(float)environment.getHeight());
-                      float w=environment.getWidth()*cover,h=environment.getHeight()*cover;
-                      c.save();c.clipOutRect(left,top,right,bottom);
-                      p.setAlpha(255);rect.set((getWidth()-w)/2,(getHeight()-h)/2,(getWidth()+w)/2,(getHeight()+h)/2);
-                      c.drawBitmap(environment,null,rect,p);c.drawColor(0x7702193b);c.restore();'''
-          # Match the generated Java's actual indentation independently of YAML indentation.
-          start=s.index('            float cover=Math.max(')
-          end=s.index('c.restore();',start)+len('c.restore();')
-          assert 'c.drawColor(0x7702193b)' in s[start:end]
-          new='''            BitmapShader extension=new BitmapShader(environment,Shader.TileMode.MIRROR,Shader.TileMode.MIRROR);
-                      Matrix m=new Matrix();
-                      m.setScale((right-left)/environment.getWidth(),(bottom-top)/environment.getHeight());
-                      m.postTranslate(left,top);
-                      extension.setLocalMatrix(m);
-                      c.save();c.clipOutRect(left,top,right,bottom);
-                      p.setAlpha(255);p.setShader(extension);
-                      c.drawRect(0,0,getWidth(),getHeight(),p);
-                      p.setShader(null);c.restore();'''
-          # Java whitespace is not significant here.
+          old='        canvas.drawColor(0xff06234e);\n        p.setAlpha(255);\n        canvas.drawBitmap(environment,null,new RectF(0,0,864,1536),p);\n'
+          assert s.count(old)==1, 'Expected cached scene background not found'
+          s=s.replace(old,'        canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR);\n')
+          start=s.index('    private void drawBackdrop(Canvas c){')
+          end=s.index('    private void drawEffects(Canvas c){',start)
+          new="""    private void drawBackdrop(Canvas c){
+                  c.drawColor(0xff06234e);
+                  if(fit.scale()<=0)return;
+                  float scale=fit.scale(),left=fit.x(),top=fit.y();
+                  float right=left+864*scale,bottom=top+1536*scale;
+                  // Only the environment adapts; character, logo and native UI retain their fit.
+                  // Keep the hero and castle band at the original reference vertical scale.
+                  int ew=environment.getWidth(),eh=environment.getHeight();
+                  int yA=Math.round(eh*400f/1536f),yB=Math.round(eh*1020f/1536f);
+                  float a=top+400*scale,b=top+1020*scale;
+                  p.setAlpha(255);p.setShader(null);
+                  rect.set(0,0,getWidth(),a);
+                  c.drawBitmap(environment,new Rect(0,0,ew,yA),rect,p);
+                  rect.set(0,a,getWidth(),b);
+                  c.drawBitmap(environment,new Rect(0,yA,ew,yB),rect,p);
+                  rect.set(0,b,getWidth(),getHeight());
+                  c.drawBitmap(environment,new Rect(0,yB,ew,eh),rect,p);
+                  rect.set(left,top,right,bottom);
+                  c.drawBitmap(composition,null,rect,p);
+              }
+          """
           s=s[:start]+new+s[end:]
           p.write_text(s,encoding='utf-8')
           PY
