@@ -1,35 +1,54 @@
 from pathlib import Path
-import sys
-import cv2
-import numpy as np
+import sys,cv2,numpy as np
 from PIL import Image
-
-root=Path(sys.argv[1])
-orig=np.array(Image.open(root/'title_cast_scene.webp').convert('RGB'))
-clean=np.array(Image.open(root/'game_loading_sky.webp').convert('RGB'))
+root=Path(sys.argv[1]);orig=np.array(Image.open(root/'title_cast_scene.webp').convert('RGB'));clean=np.array(Image.open(root/'game_loading_sky.webp').convert('RGB'))
 assert orig.shape==(1536,864,3) and clean.shape==(1536,702,3)
 clean=cv2.resize(clean,(864,1536),interpolation=cv2.INTER_CUBIC)
 y,x=np.mgrid[:1536,:864].astype(np.float32)
-# Fit exposed bridge/waterfall heights and grass ledge to the title scene.
 ys=np.interp(y,[0,410,450,520,580,650,710,780,825,860,925,1536],[0,453,497,573,638,701,755,795,812,837,903,1536]).astype(np.float32)
-source=cv2.remap(clean,x,ys,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+donor=cv2.remap(clean,x,ys,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+# Local registration: align the donor grass edge to visible original ledge, without moving original pixels.
+# (x, original edge y, donor edge y) measured on exposed grass near the cast.
+anchors=np.array([(0,900,900),(120,870,874),(180,863,866),(260,855,858),(310,855,860),(430,850,856),(560,844,851),(615,829,840),(690,817,829),(750,813,816),(800,828,830),(863,865,865)],np.float32)
+delta=np.interp(x,anchors[:,0],anchors[:,2]-anchors[:,1]).astype(np.float32)
+weight=np.exp(-((y-850)/65)**2).astype(np.float32)
+# The exposed bridge deck on the right of the hero is several px lower than donor.
+bridge=-np.exp(-((y-585)/58)**2-((x-505)/170)**2)*9
+source=cv2.remap(donor,x,(y+delta*weight+bridge).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
 mask=np.zeros(orig.shape[:2],np.uint8)
-# Manually bounded cast silhouettes, including glow, weapons and contact shadows.
-polys=[[(68,530),(95,512),(140,506),(150,474),(186,459),(223,471),(262,495),(276,528),(306,545),(312,575),(284,605),(242,622),(218,651),(186,676),(136,690),(117,658),(126,615),(93,584),(68,554)],
-[(292,499),(311,470),(341,447),(370,433),(413,427),(452,430),(488,449),(504,477),(515,511),(510,558),(524,596),(548,628),(565,699),(556,733),(526,750),(530,790),(549,824),(575,852),(568,869),(477,872),(451,847),(438,804),(405,801),(383,855),(349,871),(305,874),(302,842),(294,811),(257,815),(219,805),(186,817),(156,838),(125,846),(93,851),(77,819),(78,783),(106,744),(137,716),(159,678),(200,652),(251,624),(306,602),(323,581),(303,555)],
-[(153,927),(166,885),(196,825),(222,792),(267,760),(292,733),(338,716),(356,746),(324,786),(280,819),(240,867),(197,909),(169,934)],
-[(526,615),(563,609),(608,620),(642,642),(675,649),(690,626),(715,624),(732,643),(754,627),(779,645),(793,662),(812,689),(817,722),(800,753),(791,781),(805,815),(791,833),(757,837),(717,843),(664,845),(621,845),(570,844),(551,821),(553,795),(579,770),(550,749),(530,717),(545,689),(560,664),(542,641)]]
-for pts in polys:cv2.fillPoly(mask,[np.array(pts,np.int32)],255)
-mask=cv2.dilate(mask,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(61,61)))
-alpha=cv2.GaussianBlur(mask.astype(np.float32)/255,(0,0),14)
-alpha=np.clip(alpha*1.25,0,1);alpha[alpha<.002]=0
-out=np.rint(orig*(1-alpha[...,None])+source*alpha[...,None]).astype(np.uint8)
-assert np.array_equal(out[alpha==0],orig[alpha==0])
+# Detailed silhouette envelopes from the native 864x1536 title; wings/glow included.
+polys=[[(77,541),(87,531),(111,527),(144,533),(154,515),(153,493),(171,481),(176,465),(193,474),(213,467),(235,478),(250,492),(266,512),(272,532),(270,550),(290,557),(306,562),(306,579),(291,596),(270,607),(264,614),(278,620),(276,628),(261,631),(242,621),(234,642),(210,644),(197,665),(182,680),(171,676),(165,666),(153,658),(137,671),(128,694),(135,707),(119,708),(108,686),(111,661),(128,628),(144,616),(117,603),(117,589),(99,572),(80,553)],
+[(293,499),(311,490),(327,472),(346,455),(329,448),(361,449),(386,437),(419,431),(442,435),(462,448),(479,448),(492,461),(504,479),(507,501),(519,516),(508,533),(508,556),(494,578),(491,588),(510,599),(520,619),(529,646),(544,658),(555,683),(553,701),(544,712),(554,724),(553,741),(537,748),(522,742),(514,756),(526,781),(525,796),(514,801),(525,821),(541,834),(560,842),(565,854),(558,859),(479,861),(469,849),(469,822),(459,803),(445,795),(432,819),(417,823),(412,803),(394,807),(381,827),(373,851),(356,862),(316,861),(309,850),(320,831),(328,810),(323,788),(304,797),(287,794),(270,816),(249,827),(224,847),(204,831),(184,828),(183,810),(163,804),(143,798),(125,805),(109,820),(96,830),(87,829),(82,805),(87,778),(96,749),(112,725),(138,706),(169,690),(205,680),(238,664),(257,644),(282,630),(312,623),(331,610),(326,598),(346,581),(333,570),(321,561),(312,553),(305,538),(288,523),(303,515),(286,511)],
+[(163,928),(167,895),(179,867),(186,843),(203,817),(211,790),(222,758),(237,729),(259,715),(277,701),(302,701),(327,714),(344,732),(340,749),(324,772),(301,790),(276,818),(249,853),(214,894),(186,924),(168,934)],
+[(535,619),(554,619),(584,626),(610,637),(635,651),(660,669),(686,679),(695,674),(697,651),(690,640),(696,631),(709,636),(720,650),(738,650),(747,641),(752,634),(767,650),(781,668),(789,686),(799,700),(801,718),(793,738),(783,751),(775,765),(780,785),(797,803),(801,816),(791,824),(765,825),(754,816),(744,826),(705,828),(698,818),(688,829),(653,832),(636,837),(610,838),(585,833),(570,822),(567,803),(572,785),(584,770),(601,766),(608,781),(590,795),(587,804),(597,815),(617,806),(640,793),(657,781),(649,759),(634,747),(621,735),(606,746),(594,764),(583,759),(592,737),(606,715),(580,716),(555,719),(548,712),(565,694),(572,676),(560,650),(539,635)]]
+# Additional narrow envelopes for cape tip / dragon gold filigree identified in the first preview.
+polys += [[(267,792),(319,795),(325,829),(286,834),(267,818)],[(565,723),(612,722),(640,741),(669,759),(661,779),(621,773),(583,756),(565,746)]]
+for pts in polys: cv2.fillPoly(mask,[np.array(pts,np.int32)],255)
+# Keep all pixels inside the silhouette fully replaced; feather only OUTSIDE it.
+# 9 px opaque safety margin and 13 px smooth transition, vs earlier 30px dilation + broad blur.
+d=cv2.distanceTransform(255-mask,cv2.DIST_L2,5)
+a=np.clip((22-d)/13,0,1);a=a*a*(3-2*a)
+# Match the smooth sky behind the hero's hair with a wider fade only there.
+# Keep the narrower mask for architecture, ledge and rock textures.
+head=np.zeros_like(mask);cv2.ellipse(head,(405,500),(118,80),0,0,360,255,-1)
+hd=cv2.distanceTransform(255-head,cv2.DIST_L2,5)
+ha=np.clip((40-hd)/40,0,1);ha=ha*ha*(3-2*ha)
+a=np.maximum(a,ha)
+# Low-frequency donor/target color match, restricted to the seam. Avoid modifying
+# the donor's clouds/stone interiors or sampling any character pixels.
+known=(a==0).astype(np.float32)
+residual=(orig.astype(np.float32)-source.astype(np.float32))*known[...,None]
+k=cv2.GaussianBlur(known,(0,0),14)
+r=cv2.GaussianBlur(residual,(0,0),14)/np.maximum(k[...,None],.001)
+correction=np.clip(r,-16,16)*np.minimum(1,k[...,None]*2)*.65
+source=np.clip(source.astype(np.float32)+correction,0,255)
+out=np.rint(orig*(1-a[...,None])+source*a[...,None]).astype(np.uint8)
+assert np.array_equal(out[a==0],orig[a==0])
 assert np.array_equal(out[:350],orig[:350]) and np.array_equal(out[1010:],orig[1010:])
+assert np.all(a[mask==255]==1), 'Cast envelope incompletely replaced'
 changed=int(np.any(out!=orig,axis=2).sum())
-assert 0<changed<orig.shape[0]*orig.shape[1]*.35
-# Only the packaged game-loading derivative changes; original reference stays in repository.
+assert 0<changed<280000, 'Repair changed too much original scenery'
 path=root/'game_loading_sky.webp'
 Image.fromarray(out).save(path,lossless=True,method=6)
 assert np.array_equal(np.array(Image.open(path).convert('RGB')),out)
-print('SHARED_SCENE PASS: 864x1536 lossless; unchanged outside cast removal region; changed',changed,'of',orig.shape[0]*orig.shape[1],'pixels')
+print('SHARED_SCENE PASS: 864x1536 lossless; refined cast envelopes; changed',changed,'of',orig.shape[0]*orig.shape[1],'pixels; unchanged',orig.shape[0]*orig.shape[1]-changed)
