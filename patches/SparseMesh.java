@@ -15,11 +15,12 @@ final class SparseMesh {
     private final float[] tex;
     private final Paint indexedPaint;
     private short[] selected;
-    private static final long TRIAL_NS=250_000_000L;
+    private final RendererMemo memo;
+    private static final long TRIAL_NS=900_000_000L;
     private static final float[] POSES={0f,.31f,1.27f};
     private static final float[] SCALES={1f,1.25f,1.5f};
-    SparseMesh(int kind,Bitmap image,int nx,int ny,float[] grid,Evaluator evaluator){
-        this.kind=kind;this.image=image;this.nx=nx;this.ny=ny;full=2*nx*ny;
+    SparseMesh(int kind,Bitmap image,int nx,int ny,float[] grid,Evaluator evaluator,RendererMemo memo){
+        this.memo=memo;this.kind=kind;this.image=image;this.nx=nx;this.ny=ny;full=2*nx*ny;
         int w=image.getWidth(),h=image.getHeight();
         tex=new float[grid.length];
         setTextureCoordinates(false);
@@ -43,28 +44,44 @@ final class SparseMesh {
         String reason="insufficient_saving";
         if(candidate>0&&candidate*100<=full*85){
             long start=SystemClock.elapsedRealtimeNanos(),deadline=start+TRIAL_NS;
+            int cached=memo.get(kind,full,candidate),choice=0;
+            boolean hit=false;
             try{
-                short[] first=Arrays.copyOf(a,n),second=Arrays.copyOf(b,n);
-                reason="pixel_mismatch_or_budget";
-                search:
-                for(int mode=0;mode<2;mode++){
-                    setTextureCoordinates(mode==1);
-                    for(short[] indices:new short[][]{first,second}){
-                        if(SystemClock.elapsedRealtimeNanos()>=deadline)break search;
-                        if(!matches(indices,grid,evaluator,deadline))continue;
-                        reason="benchmark_rejected";
-                        if(faster(indices,grid,evaluator,deadline)){
-                            selected=indices;reason="pixel_match";break search;
-                        }
-                        // Exact raster match but not measurably faster: avoid further startup cost.
-                        break search;
-                    }
+                short[][] options={Arrays.copyOf(a,n),Arrays.copyOf(b,n)};
+                if(cached==0){hit=true;reason="cached_original";}
+                else if(cached>0){
+                    int variant=cached-1;
+                    setTextureCoordinates(variant/2==1);
+                    // Recheck sampled image equality on each launch. Only the timing trial is skipped.
+                    if(matches(options[variant%2],grid,evaluator,deadline)){
+                        selected=options[variant%2];choice=cached;hit=true;reason="pixel_match";
+                    }else memo.invalidate(kind);
                 }
-            }catch(RuntimeException|OutOfMemoryError e){selected=null;reason="validation_fallback";}
-            Log.i("GembladeSparseBench","patch="+kind+" trial_ms="+((SystemClock.elapsedRealtimeNanos()-start)/1_000_000L)+" selected="+(selected!=null));
+                if(!hit){
+                    reason="pixel_mismatch_or_budget";
+                    search:
+                    for(int mode=0;mode<2;mode++){
+                        setTextureCoordinates(mode==1);
+                        for(int diagonal=0;diagonal<2;diagonal++){
+                            if(expired(deadline))break search;
+                            short[] indices=options[diagonal];
+                            if(!matches(indices,grid,evaluator,deadline))continue;
+                            reason="benchmark_rejected";
+                            if(faster(indices,grid,evaluator,deadline)){
+                                selected=indices;choice=1+mode*2+diagonal;reason="pixel_match";break search;
+                            }
+                            break search;
+                        }
+                    }
+                    memo.put(kind,full,candidate,choice);
+                }
+            }catch(RuntimeException|OutOfMemoryError e){selected=null;choice=0;hit=false;reason="validation_fallback";memo.invalidate(kind);}
+            Log.i("GembladeRendererMemo","patch="+kind+" mode="+(hit?"hit":"trial")+" choice="+choice+" elapsed_ms="+((SystemClock.elapsedRealtimeNanos()-start)/1_000_000L));
+            if(!hit)Log.i("GembladeSparseBench","patch="+kind+" trial_ms="+((SystemClock.elapsedRealtimeNanos()-start)/1_000_000L)+" selected="+(selected!=null));
         }
         Log.i("GembladeSparse","patch="+kind+" full="+full+" candidate="+candidate+" selected="+triangles()+" reason="+reason);
     }
+    private static boolean expired(long deadline){return Thread.currentThread().isInterrupted()||SystemClock.elapsedRealtimeNanos()>=deadline;}
     private void setTextureCoordinates(boolean stepFirst){
         int w=image.getWidth(),h=image.getHeight();
         float dx=w/(float)nx,dy=h/(float)ny;
@@ -83,7 +100,7 @@ final class SparseMesh {
         Bitmap target=null;
         try{
             int w=(int)Math.ceil((image.getWidth()+32)*1.5),h=(int)Math.ceil((image.getHeight()+32)*1.5);
-            if(SystemClock.elapsedRealtimeNanos()>=deadline)return false;
+            if(expired(deadline))return false;
             target=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
             target.setDensity(Bitmap.DENSITY_NONE);
             Canvas canvas=new Canvas(target);
@@ -120,7 +137,7 @@ final class SparseMesh {
     private long batch(Canvas canvas,Bitmap target,float[][] poses,short[] indices,Paint reference,boolean sparse,long deadline){
         long sum=0;
         for(int i=0;i<6;i++){
-            if(SystemClock.elapsedRealtimeNanos()>=deadline)return -1;
+            if(expired(deadline))return -1;
             target.eraseColor(0xff17324e);
             long begin=SystemClock.elapsedRealtimeNanos();
             if(sparse)indexed(canvas,poses[i%poses.length],indices);
@@ -133,7 +150,7 @@ final class SparseMesh {
         c.drawVertices(Canvas.VertexMode.TRIANGLES,vertices.length,vertices,0,tex,0,null,0,indices,0,indices.length,indexedPaint);
     }
     private boolean matches(short[] indices,float[] grid,Evaluator evaluator,long deadline){
-        if(SystemClock.elapsedRealtimeNanos()>deadline)return false;
+        if(expired(deadline))return false;
         int w=(int)Math.ceil((image.getWidth()+32)*1.5),h=(int)Math.ceil((image.getHeight()+32)*1.5);
         Bitmap original=null,trial=null;
         try{
@@ -147,7 +164,7 @@ final class SparseMesh {
             for(float scale:SCALES){
                 for(float t:POSES){
                     for(int background:new int[]{0,0xff17324e}){
-                        if(SystemClock.elapsedRealtimeNanos()>deadline)return false;
+                        if(expired(deadline))return false;
                         evaluator.evaluate(t,verts);
                         original.eraseColor(background);trial.eraseColor(background);
                         c1.save();c2.save();
@@ -171,7 +188,7 @@ final class SparseMesh {
         if(selected!=null&&!c.isHardwareAccelerated()){
             try{indexed(c,vertices,selected);return;}
             catch(RuntimeException e){
-                selected=null;Log.w("GembladeSparse","patch="+kind+" runtime fallback",e);
+                selected=null;memo.invalidate(kind);Log.w("GembladeSparse","patch="+kind+" runtime fallback",e);
             }
         }
         c.drawBitmapMesh(image,nx,ny,vertices,0,null,0,reference);
