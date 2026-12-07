@@ -24,6 +24,8 @@ final class TitleButton extends Button {
     private Shader textGold;
     private float requestedSize,iconSize,gap,labelWidth,groupLeft,labelTop;
     private float outline;
+    private final Rect ink=new Rect();
+    private float iconCenterY;
 
     TitleButton(Context context,String label,boolean primary,int icon){
         super(context);this.primary=primary;this.icon=icon;
@@ -65,7 +67,8 @@ final class TitleButton extends Button {
     }
 
     void resize(float scale,float size){
-        float next=size*scale;
+        // Reference sizes: primary 82 -> 74; both secondary labels -> about 40.
+        float next=size*scale*(primary?74f/82f:icon==1?40f/37f:40f/34f);
         if(requestedSize!=next){requestedSize=next;setTextSize(TypedValue.COMPLEX_UNIT_PX,next);labelLayout=null;}
     }
 
@@ -77,27 +80,35 @@ final class TitleButton extends Button {
         int w=getWidth(),h=getHeight();
         if(w<=0||h<=0)return;
         labelPaint.setTypeface(face);
+        labelPaint.setTextScaleX(.95f);
+        labelPaint.setStyle(Paint.Style.FILL);
+        labelPaint.setShader(null);
         float size=Math.max(1,requestedSize);
         String text=getText().toString();
-        // Keep glyphs and icon wholly inside the blue inset, including Thai tone marks.
-        float maxW=w*(primary?.69f:.74f),maxH=h*(primary?.46f:.52f);
-        for(int i=0;i<12;i++){
+        // Measure visible Thai glyphs, including vowel and tone marks, not the full font line box.
+        // The primary crest projects inward; reserve more vertical clearance there.
+        float maxW=w*(primary?.68f:.76f),maxH=h*(primary?.36f:.45f);
+        for(int i=0;i<24;i++){
             labelPaint.setTextSize(size);
+            labelPaint.getTextBounds(text,0,text.length(),ink);
             labelWidth=(float)Math.ceil(Layout.getDesiredWidth(text,labelPaint))+2;
-            iconSize=icon==0?0:Math.min(size*.84f,maxH*.78f);
-            gap=icon==0?0:size*.24f;
+            iconSize=icon==0?0:Math.min(size*.88f,maxH*.90f);
+            gap=icon==0?0:size*.27f;
             StaticLayout candidate=StaticLayout.Builder.obtain(text,0,text.length(),labelPaint,
                 Math.max(1,(int)Math.ceil(labelWidth)+4)).setIncludePad(true)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(1).build();
             labelLayout=candidate;
-            if(labelWidth+iconSize+gap<=maxW&&candidate.getHeight()<=maxH)break;
-            size*=.92f;
+            outline=Math.max(.6f,size*.016f);
+            float visualHeight=Math.max(ink.height()+outline*4f,iconSize+outline*3f);
+            if(labelWidth+iconSize+gap+outline*4f<=maxW&&visualHeight<=maxH)break;
+            size*=.95f;
         }
         float total=labelWidth+iconSize+gap;
         groupLeft=(w-total)*.5f;
-        labelTop=(h-labelLayout.getHeight())*.5f;
-        outline=Math.max(.8f,labelPaint.getTextSize()*.027f);
         float baseline=labelLayout.getLineBaseline(0);
+        // Optically align visible glyphs and icon, with a small downward bias away from the top crest.
+        iconCenterY=h*.5f+(primary?h*.012f:0f);
+        labelTop=iconCenterY-baseline-(ink.top+ink.bottom)*.5f;
         textGold=new LinearGradient(0,baseline-labelPaint.getTextSize()*.82f,0,
             baseline+labelPaint.getTextSize()*.22f,
             new int[]{0xfffffff1,0xffffe49a,0xffffbc38,0xffb86a10,0xffffd877},
@@ -107,7 +118,7 @@ final class TitleButton extends Button {
     private void drawIcon(Canvas c){
         if(icon==0||iconSize<=0)return;
         c.save();
-        c.translate(groupLeft+iconSize*.5f,getHeight()*.5f);
+        c.translate(groupLeft+iconSize*.5f,iconCenterY);
         float s=iconSize/50f;c.scale(s,s);
         iconPaint.setShader(null);iconPaint.setStyle(Paint.Style.FILL_AND_STROKE);
         iconPaint.setStrokeJoin(Paint.Join.ROUND);iconPaint.setStrokeWidth(2.6f);
@@ -130,11 +141,11 @@ final class TitleButton extends Button {
         drawIcon(c);
         c.translate(groupLeft+iconSize+gap,labelTop);
         labelPaint.setShader(null);labelPaint.setStrokeJoin(Paint.Join.ROUND);
-        labelPaint.setStyle(Paint.Style.FILL_AND_STROKE);labelPaint.setStrokeWidth(outline*2.8f);
+        labelPaint.setStyle(Paint.Style.FILL_AND_STROKE);labelPaint.setStrokeWidth(outline*2.0f);
         labelPaint.setColor(0xff422108);
-        c.save();c.translate(0,outline*1.8f);labelLayout.draw(c);c.restore();
-        labelPaint.setStrokeWidth(outline*2);labelPaint.setColor(0xffad5a0c);labelLayout.draw(c);
-        labelPaint.setStrokeWidth(outline*.8f);labelPaint.setColor(0xffffe6a0);labelLayout.draw(c);
+        c.save();c.translate(0,outline*1.25f);labelLayout.draw(c);c.restore();
+        labelPaint.setStrokeWidth(outline*1.3f);labelPaint.setColor(0xffad5a0c);labelLayout.draw(c);
+        labelPaint.setStrokeWidth(outline*.55f);labelPaint.setColor(0xffffe6a0);labelLayout.draw(c);
         labelPaint.setStyle(Paint.Style.FILL);labelPaint.setShader(textGold);labelLayout.draw(c);
         labelPaint.setShader(null);labelPaint.setColor(0xffffffff);
         if(!isEnabled())c.restore();
