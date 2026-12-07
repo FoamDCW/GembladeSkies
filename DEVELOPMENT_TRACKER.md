@@ -34,3 +34,11 @@ Run 18 was the previous verified debug APK/source baseline, including strict ZIP
 - Integration commit `0ae1cbf094e61f0d249737f6cdf8803cf7c13795` prepares a native stateful drawable for the primary button only, preserving TitleLayout and button IDs. Normal, pressed, selected and disabled appearances are coded; runtime/visual verification is pending.
 - Binary artwork was uploaded; CI integrated the asset successfully and verified the exported source ZIP round trip.
 - Run 19 passed build, Lint, signature, source round-trip and extended emulator checks. APK artifact 16023714858; source 16024915203; evidence 16024259946; signature 16023414876. Actual 864x1536 screenshot confirms premium start frame visible with live Thai text. RESULT.txt and MOTION_RESULT.txt both PASS. Secondary buttons, custom icons, complete layered backgrounds and rigging remain pending. Visual fidelity still requires human approval.
+
+## Premium secondary button artwork — 2026-12-07
+
+- Run 19 (4d532b65074285b3f75127c9172b7d4b87a75acf) remains the verified runtime baseline.
+- Newly generated independent secondary frame, alpha WebP 954 × 314, 68480 bytes; SHA-256 `0a2c84889264d6b28e6618e51e8ce5a41b5ab955679fd86cb33b529972b04166`. Locally verified RGBA transparency, WebP header and dimensions. No embedded labels or reference screenshot crops.
+- Integration commit `547c90ce25d1d04c6371a40075d2382f9bec5112` extends the existing native stateful drawable to use the new secondary frame for both Settings and Game Info, preserving the primary asset, UI coordinates, native text, existing painted icons and touch behavior.
+- Upload `title-secondary-premium.webp` to repository root on main to trigger the next CI run. The binary has not been uploaded yet; new artwork has not been compiled or runtime-tested. Other generated full-screen mockups were rejected and are not included. Separate premium gear/book icons were not successfully generated; original icons retained provisionally.
+- No subsequent screen authorized. Full layered parallax, character rigging, visual acceptance and physical-device performance remain pending.
