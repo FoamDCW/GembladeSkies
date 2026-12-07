@@ -19,6 +19,22 @@ final class TitleButton extends Button {
     private float requestedSize,labelWidth,labelLeft,labelTop;
     private float outline;
     private final Rect ink=new Rect();
+    private final Rect secondaryInk=new Rect(),scratchInk=new Rect();
+    private int secondaryWidth;
+
+    // Both secondary buttons use the same measured width (rounding can differ by 1 px).
+    void setSecondaryWidth(int width){
+        if(primary)return;
+        if(secondaryWidth!=width){secondaryWidth=width;labelLayout=null;invalidate();}
+    }
+
+    private float measureSecondaryPair(float size){
+        labelPaint.setTextSize(size);
+        labelPaint.getTextBounds("ตั้งค่า",0,"ตั้งค่า".length(),secondaryInk);
+        labelPaint.getTextBounds("ข้อมูลเกม",0,"ข้อมูลเกม".length(),scratchInk);
+        secondaryInk.union(scratchInk);
+        return (float)Math.ceil(Math.max(Layout.getDesiredWidth("ตั้งค่า",labelPaint),Layout.getDesiredWidth("ข้อมูลเกม",labelPaint)))+2;
+    }
 
     TitleButton(Context context,String label,boolean primary){
         super(context);this.primary=primary;
@@ -53,7 +69,7 @@ final class TitleButton extends Button {
         String text=getText().toString();
         // Measure visible Thai glyphs, including vowel and tone marks, not the full font line box.
         // The primary crest projects inward; reserve more vertical clearance there.
-        float maxW=w*(primary?.68f:.76f),maxH=h*(primary?.36f:.38f);
+        float maxW=(primary||secondaryWidth<=0?w:secondaryWidth)*(primary?.68f:.76f),maxH=h*(primary?.36f:.38f);
         for(int i=0;i<24;i++){
             labelPaint.setTextSize(size);
             labelPaint.getTextBounds(text,0,text.length(),ink);
@@ -63,15 +79,19 @@ final class TitleButton extends Button {
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(1).build();
             labelLayout=candidate;
             outline=Math.max(.6f,size*.016f);
-            float visualHeight=ink.height()+outline*4f;
-            if(labelWidth+outline*4f<=maxW&&visualHeight<=maxH)break;
+            float fitWidth=primary?labelWidth:measureSecondaryPair(size);
+            float visualHeight=(primary?ink.height():secondaryInk.height())+outline*4f;
+            if(fitWidth+outline*4f<=maxW&&visualHeight<=maxH)break;
             size*=.95f;
         }
         // Center the visible Thai ink itself, not the former icon-and-label group.
         labelLeft=w*.5f-(ink.left+ink.right)*.5f;
         float baseline=labelLayout.getLineBaseline(0);
         float centerY=h*.5f+(primary?h*.012f:0f);
-        labelTop=centerY-baseline-(ink.top+ink.bottom)*.5f;
+        Rect verticalInk=primary?ink:secondaryInk;
+        // Equal secondary font size and shared ink extents give an identical absolute baseline.
+        // Thai upper marks and descenders may extend differently; never center each word vertically.
+        labelTop=centerY-baseline-(verticalInk.top+verticalInk.bottom)*.5f;
         textGold=new LinearGradient(0,baseline-labelPaint.getTextSize()*.82f,0,
             baseline+labelPaint.getTextSize()*.22f,
             new int[]{0xfffffff1,0xffffe49a,0xffffbc38,0xffb86a10,0xffffd877},

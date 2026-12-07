@@ -566,6 +566,25 @@ jobs:
           compile(s,str(p),'exec')
           p.write_text(s,encoding='utf-8')
           PY
+      - name: Share secondary button font fit and baseline constraints
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('app/src/main/java/com/gemblade/skies')
+          p=root/'TitleRoot.java'
+          s=p.read_text(encoding='utf-8')
+          old='measure(start,TitleLayout.START);measure(settings,TitleLayout.SETTINGS);measure(info,TitleLayout.INFO);measure(version,TitleLayout.VERSION);'
+          assert s.count(old)==1
+          s=s.replace(old,old+'\n        int sharedWidth=Math.min(settings.getMeasuredWidth(),info.getMeasuredWidth());\n        settings.setSecondaryWidth(sharedWidth);info.setSecondaryWidth(sharedWidth);')
+          p.write_text(s,encoding='utf-8')
+          p=Path('tools/LayoutCheck.java')
+          s=p.read_text(encoding='utf-8')
+          old='            checks+=4;'
+          assert s.count(old)==1
+          s=s.replace(old,old+'\n            var settings=f.map(TitleLayout.SETTINGS);\n            require(Math.round(settings.top())==Math.round(info.top()),"secondary top alignment");\n            require(Math.round(settings.bottom())==Math.round(info.bottom()),"secondary bottom alignment");\n            require(Math.abs((Math.round(settings.right())-Math.round(settings.left()))-(Math.round(info.right())-Math.round(info.left())))<=1,"secondary width rounding");\n            checks+=3;')
+          p.write_text(s,encoding='utf-8')
+          PY
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
