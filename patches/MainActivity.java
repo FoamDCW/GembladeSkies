@@ -44,7 +44,7 @@ public final class MainActivity extends Activity {
         d.show();if(w!=null){int width=Math.min(dp(440),Math.round(getResources().getDisplayMetrics().widthPixels*.92f));w.setLayout(width,-2);}
         return d;
     }
-    private Button action(String label){Button b=new Button(this);b.setText(label);b.setTextColor(0xffffe6a0);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setAllCaps(false);b.setMinHeight(dp(48));b.setBackgroundTintList(null);b.setBackground(new CrystalFrame(false,true));b.setSoundEffectsEnabled(false);b.setHapticFeedbackEnabled(false);return b;}
+    private Button action(String label){Button b=new Button(this);b.setText(label);b.setTextColor(0xffffe6a0);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setAllCaps(false);b.setMinHeight(dp(48));b.setBackgroundTintList(null);b.setBackground(new CrystalFrame(false,true));b.setSoundEffectsEnabled(false);b.setHapticFeedbackEnabled(true);return b;}
     private CheckBox check(LinearLayout box,String label,boolean value){CheckBox c=new CheckBox(this);c.setText(label);c.setTextSize(16);c.setTextColor(0xfff3f7ff);c.setButtonTintList(ColorStateList.valueOf(0xffffcb64));c.setChecked(value);c.setMinHeight(dp(44));c.setSoundEffectsEnabled(false);box.addView(c,new LinearLayout.LayoutParams(-1,-2));return c;}
     private SeekBar slider(LinearLayout box,String label,int value){
         TextView caption=text(label+" "+value+"%",14,false);box.addView(caption);
