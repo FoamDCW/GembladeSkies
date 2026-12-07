@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java']
   workflow_dispatch:
 permissions:
   contents: read
@@ -631,6 +631,46 @@ jobs:
           for old,new in changes:
               assert s.count(old)==1, 'Unexpected audio QA anchor: '+old
               s=s.replace(old,new)
+          compile(s,str(p),'exec')
+          p.write_text(s,encoding='utf-8')
+          PY
+      - name: Add independent atmospheric FX and adaptive measured render cadence
+        working-directory: source/GembladeSkies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          root=Path('app/src/main/java/com/gemblade/skies')
+          for name in ('TitleAtmosphere.java','RenderCadence.java'):
+              shutil.copyfile('../../patches/'+name,root/name)
+          p=root/'TitleScene.java'
+          s=p.read_text(encoding='utf-8')
+          for old,new in [["    private final MeshPatch[] patches;","    private final MeshPatch[] patches;\n    private final RenderCadence cadence=new RenderCadence();\n    private final TitleAtmosphere atmosphere;\n    private long sampleStart,drawSum,drawMax,lastMotion;\n    private int sampleCount;\n    private float motionTime;"],["effects.invalidate();schedule(50);","effects.invalidate();schedule(cadence.delayMillis());"],["        logo=decode(R.drawable.title_logo);","        logo=decode(R.drawable.title_logo);\n        atmosphere=new TitleAtmosphere(decode(R.drawable.cloud_fx));"],["effects=new View(context){@Override protected void onDraw(Canvas c){drawEffects(c);}};","effects=new View(context){@Override protected void onDraw(Canvas c){\n            long now=SystemClock.elapsedRealtimeNanos();\n            boolean running=canAnimateTitleEffects();\n            if(running){if(lastMotion!=0)motionTime+=Math.min(.10f,(now-lastMotion)/1e9f);lastMotion=now;}\n            else lastMotion=0;\n            drawEffects(c);\n            if(running)recordDraw(now,SystemClock.elapsedRealtimeNanos()-now);\n        }};"],["void updateFit(TitleLayout.Fit f){if(f.equals(fit))return;fit=f;backdrop.invalidate();effects.invalidate();}","void updateFit(TitleLayout.Fit f){if(f.equals(fit))return;fit=f;resetSample();backdrop.invalidate();effects.invalidate();}"],["private void refreshSchedule(){removeCallbacks(tick);scheduled=false;schedule(1800);}","private void refreshSchedule(){removeCallbacks(tick);scheduled=false;lastMotion=0;resetSample();schedule(1800);}\n    private void resetSample(){sampleStart=0;drawSum=0;drawMax=0;sampleCount=0;}\n    private void recordDraw(long now,long duration){\n        cadence.observe(duration/1e6);\n        if(sampleStart==0)sampleStart=now;\n        sampleCount++;drawSum+=duration;drawMax=Math.max(drawMax,duration);\n        if(now-sampleStart>=5_000_000_000L){\n            android.util.Log.i(\"GembladeRender\",String.format(java.util.Locale.US,\"effects %dx%d redraw_hz=%.2f mean_draw_ms=%.2f max_draw_ms=%.2f interval_ms=%d samples=%d\",getWidth(),getHeight(),(sampleCount-1)*1e9/(now-sampleStart),drawSum/1e6/sampleCount,drawMax/1e6,cadence.delayMillis(),sampleCount));\n            resetSample();\n        }\n    }"],["private long origin=SystemClock.uptimeMillis();",""],["float t=(SystemClock.uptimeMillis()-origin)/1000f;","float t=motionTime;"],["private final float[] verts;","private final float[] verts,grid;"],["verts=new float[(nx+1)*(ny+1)*2];","verts=new float[(nx+1)*(ny+1)*2];grid=new float[verts.length];\n            int i=0;\n            for(int row=0;row<=ny;row++)for(int col=0;col<=nx;col++){\n                grid[i++]=col==nx?x+w:x+w*col/(float)nx;\n                grid[i++]=row==ny?y+h:y+h*row/(float)ny;\n            }"],["            int i=0;\n            for(int row=0;row<=ny;row++)for(int col=0;col<=nx;col++){\n                float px=col==nx?x+w:x+w*col/(float)nx;\n                float py=row==ny?y+h:y+h*row/(float)ny;\n                CastMotion.vertex(kind,px,py,t,verts,i);i+=2;\n            }","            for(int i=0;i<grid.length;i+=2)CastMotion.vertex(kind,grid[i],grid[i+1],t,verts,i);"]]:
+              assert s.count(old)==1, 'Unexpected scene anchor: '+old
+              s=s.replace(old,new)
+          start=s.index('        // Atmospheric petals and waterfall streaks')
+          s=s[:start]+'''        c.save();c.translate(castLeft(),a);c.scale(scale,(b-a)/525f);c.translate(0,-410);
+                  c.clipRect(0,410,864,935);atmosphere.draw(c,t);c.restore();
+              }
+          }
+          '''
+          p.write_text(s,encoding='utf-8')
+          p=Path('tools/check-layout.sh')
+          s=p.read_text(encoding='utf-8')
+          s+='\njavac --release 17 -d "$OUT" app/src/main/java/com/gemblade/skies/RenderCadence.java\njava -cp "$OUT" com.gemblade.skies.RenderCadence\n'
+          p.write_text(s,encoding='utf-8')
+          p=Path('tools/emulator_check.py')
+          s=p.read_text(encoding='utf-8')
+          old='            time.sleep(20)'
+          assert s.count(old)==1
+          s=s.replace(old,'            time.sleep(60)')
+          old="            (OUT/f'motion-{tag}-gfxinfo.txt').write_bytes(shell('dumpsys','gfxinfo',PKG,'framestats'))"
+          assert s.count(old)==1
+          s=s.replace(old,old+"\n            (OUT/f'motion-{tag}-render.txt').write_bytes(adb('logcat','-d','-s','GembladeRender:I','*:S'))\n            (OUT/f'motion-{tag}-battery.txt').write_bytes(shell('dumpsys','battery'))\n            (OUT/f'motion-{tag}-thermal.txt').write_bytes(shell('dumpsys','thermalservice'))")
+          old="    audio_log=adb('logcat','-d','-s','GembladeAudio:I','*:S')"
+          assert s.count(old)==1
+          s=s.replace(old,"    render=adb('logcat','-d','-s','GembladeRender:I','*:S')\n    (OUT/'render-log.txt').write_bytes(render)\n    for tag in ('864x1536','1080x2340','1080x2400'):\n        data=(OUT/f'motion-{tag}-render.txt').read_bytes()\n        assert re.search(rb'effects '+tag.encode()+rb' redraw_hz=[0-9.]+ mean_draw_ms=[0-9.]+',data), 'Missing measured redraw sample '+tag\n    (OUT/'RENDER_RESULT.txt').write_text('PASS: measured effect redraw cadence and CPU draw duration at three viewports; emulator thermal/battery snapshots collected; not display FPS or physical-device acceptance.\\n',encoding='utf-8')\n"+old)
+          s=s.replace('20-second foreground observation per viewport','60-second foreground observation per viewport')
           compile(s,str(p),'exec')
           p.write_text(s,encoding='utf-8')
           PY
