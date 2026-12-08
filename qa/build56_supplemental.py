@@ -123,6 +123,7 @@ def return_after_confirmation(tag):
             assert b'fidelity65 material_bevels=true text_fit=true' in art,'Missing Build 65 materials integration'
             assert b'fidelity66 stage=72,711,792,853 adaptive_atlas=true' in art,'Missing Build 66 stage integration'
             assert b'fidelity67 relief=true contact_shadow=true enhanced_gold=true' in art,'Missing Build 67 material integration'
+            assert b'fidelity68 stage_crest=true localized_armor=true explicit_retirement=true' in art,'Missing Build 68 lifecycle/art integration'
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
@@ -331,6 +332,66 @@ def main():
         assert {item['atlas']['tier'] for item in evidence}=={0,1,2},'Not all adaptive tiers exercised'
         save('ATLAS_ALL_TIERS_RESULT.json',json.dumps(evidence,indent=2).encode())
         shell('wm','size','1080x2400')
+    # Same-process, same-viewport character re-entry soak. Capture actual PSS/RSS
+    # from the title after each exit; do not force GC or claim PSS proves no leak.
+    if REFERENCE_ENABLED:
+        import json
+        shell('wm','size','1080x2400')
+        cold(*initial_extra)
+        poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'soak initial ready')
+        acknowledge('initial')
+        byid('start_game','soak-title-baseline')
+        assert prefs()['motion']=='true'
+        time.sleep(4)
+        pid=process_id()
+        baseline=memory_snapshot('soak-baseline')
+        cycles=[]
+        for i in range(1,6):
+            tag='soak-'+str(i)
+            assert process_id()==pid,'Process changed before re-entry'
+            shell('run-as',PKG,'rm','-f','files/capture_game_done')
+            gates=log('GembladeGameLoad').count(b'capture_ready step=2')
+            retired=log('GembladeCharacterMemory').count(b'references=0')
+            tap(byid('start_game',tag+'-start'))
+            poll(lambda:log('GembladeGameLoad').count(b'capture_ready step=2')>gates,tag+' game loading ready')
+            acknowledge('game')
+            tap(text('ตกลง',tag+'-gate'))
+            text('สร้างตัวละคร',tag+'-heading')
+            active=memory_snapshot(tag+'-character')
+            assert active['pid']==baseline['pid']
+            completed=log('GembladeCharacterStart').count(b'completed cancelled=false')
+            tap(node(tag+'-random',lambda n:n.get('content-desc')=='สุ่ม' and n.get('clickable')=='true'))
+            tap(text('เริ่มเล่น',tag+'-play'))
+            poll(lambda:log('GembladeCharacterStart').count(b'completed cancelled=false')>completed,tag+' FX completion',10)
+            text('บันทึกตัวละครแล้ว',tag+'-saved')
+            if i%2:
+                tap(text('กลับ',tag+'-back'))
+            else:
+                shell('input','keyevent','KEYCODE_BACK')
+            byid('start_game',tag+'-title')
+            poll(lambda:log('GembladeCharacterMemory').count(b'references=0')==retired+1,tag+' owned resource retirement')
+            records=re.findall(rb'retired scene_bytes=(\d+) atlas_bytes=(\d+) references=0',log('GembladeCharacterMemory'))
+            assert records,tag+' retirement evidence missing'
+            scene_bytes,atlas_bytes=map(int,records[-1])
+            assert scene_bytes>0 and atlas_bytes==5816320,('Unexpected retired character allocation',scene_bytes,atlas_bytes)
+            time.sleep(2)
+            idle=memory_snapshot(tag+'-title-idle')
+            assert idle['pid']==baseline['pid'] and process_id()==pid,tag+' changed process'
+            cycles.append({'cycle':i,'back':'native' if i%2 else 'system','character':active,'title_after_exit':idle,'released_reference_bytes':{'scene':scene_bytes,'atlas':atlas_bytes}})
+        # Observe detached effects without counting unrelated active title rendering.
+        before_blink=log('GembladeCharacterBlink')
+        before_fx=log('GembladeCharacterStart')
+        time.sleep(8)
+        assert log('GembladeCharacterBlink')==before_blink,'Character blink continued after retirement'
+        assert log('GembladeCharacterStart')==before_fx,'Character FX continued after retirement'
+        settled=memory_snapshot('soak-settled')
+        assert settled['pid']==baseline['pid']
+        report={'viewport':'1080x2400','baseline_title':baseline,'cycles':cycles,'settled_title':settled,
+                'post_warmup_pss_change_kib':cycles[-1]['title_after_exit']['pss_kib']-cycles[1]['title_after_exit']['pss_kib'],
+                'settled_pss_change_from_baseline_kib':settled['pss_kib']-baseline['pss_kib'],
+                'note':'Reference retirement and PID continuity checked; PSS/RSS observational, not proof of no leaks.'}
+        save('CHARACTER_REENTRY_MEMORY_RESULT.json',json.dumps(report,indent=2).encode())
+        save('CHARACTER_REENTRY_RETIREMENT.txt',log('GembladeCharacterMemory'))
     # Retry both failure UIs, and return with Back (actual normal reload, no mock APK).
     cold('--ez','test_initial_retry','true','--ez','test_game_retry','true')
     text('โหลดทรัพยากรไม่สำเร็จ','resource-retry-heading');shot('resource-retry')
