@@ -157,6 +157,10 @@ p=root/'tools/emulator_check.py'
 anchor="    (OUT/'HAPTIC_RESULT.txt').write_text("
 s=p.read_text(encoding='utf-8')
 assert s.count(anchor)==1
+# Explicitly enable touch feedback in this disposable CI emulator before regression.
+startup="    adb('install','-r',sys.argv[1]);shell('pm','clear',PKG);launch(capture=True)"
+assert s.count(startup)==1
+s=s.replace(startup,"    adb('install','-r',sys.argv[1]);shell('pm','clear',PKG);shell('settings','put','system','haptic_feedback_enabled','1');launch(capture=True)")
 s=s.replace(anchor,'''    # Test actual fallback path with Android touch feedback explicitly enabled.
     # Do not simulate the hardware result, and retain logs if emulator lacks a motor.
     previous_system=shell('settings','get','system','haptic_feedback_enabled').decode().strip()
@@ -167,7 +171,7 @@ s=s.replace(anchor,'''    # Test actual fallback path with Android touch feedbac
         find_id('start_game')
         tap(find_id('settings'))
         forced=adb('logcat','-d','-s','GembladeHaptic:I','*:S')
-        assert re.search(rb'control=settings enabled=true dispatched=(?:true route=FALLBACK|false route=FALLBACK_UNAVAILABLE) system=1 sdk=\\\\d+ forced=true fallback_reason=(?:requested|no_vibrator)',forced), 'Fallback route did not request vibration or identify absent hardware'
+        assert re.search(rb'control=settings enabled=true dispatched=(?:true route=FALLBACK|false route=FALLBACK_UNAVAILABLE) system=1 sdk=\\d+ forced=true fallback_reason=(?:requested|no_vibrator)',forced), 'Fallback route did not request vibration or identify absent hardware'
         # App OFF must suppress fallback, even though native is forced unavailable.
         tap(find_text('การสั่นตอบสนอง','compat-app-off'))
         tap(find_text('เพลงพื้นหลัง','compat-disabled-music'))
@@ -182,7 +186,7 @@ s=s.replace(anchor,'''    # Test actual fallback path with Android touch feedbac
         assert re.search(rb'control=info enabled=true dispatched=false route=SYSTEM_OFF system=0 .*forced=true fallback_reason=not_attempted',forced),'Android disabled fallback not blocked'
         tap(find_text('ปิด','compat-info-close'))
         (OUT/'haptic-compat-log.txt').write_bytes(adb('logcat','-d','-s','GembladeHaptic:I','*:S'))
-        (OUT/'HAPTIC_COMPAT_RESULT.txt').write_text('PASS: forced native rejection tested against actual Vibrator service (request sent or no vibrator reported); app OFF and system OFF suppress fallback; physical vibration not certified.\\\\n',encoding='utf-8')
+        (OUT/'HAPTIC_COMPAT_RESULT.txt').write_text('PASS: forced native rejection tested against actual Vibrator service (request sent or no vibrator reported); app OFF and system OFF suppress fallback; physical vibration not certified.\\n',encoding='utf-8')
     finally:
         if previous_system=='null':shell('settings','delete','system','haptic_feedback_enabled')
         else:shell('settings','put','system','haptic_feedback_enabled',previous_system)
