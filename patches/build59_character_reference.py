@@ -42,9 +42,9 @@ final class CharacterReferenceLayout {
     static final Box RULE_TITLE=new Box(222,1129,744,1171);
     static final Box RULE_ONE=new Box(222,1172,744,1209);
     static final Box RULE_TWO=new Box(222,1209,744,1244);
-    static final Box STATUS=new Box(95,1260,774,1291);
+    static final Box STATUS=new Box(95,1260,774,1284);
     static final Box BACK=new Box(84,1291,396,1406);
-    static final Box PLAY=new Box(399,1268,788,1431);
+    static final Box PLAY=new Box(399,1285,788,1431);
     static float scale(int w){return w/(float)WIDTH;}
     static int naturalHeight(int w){return Math.round(HEIGHT*scale(w));}
     static Box map(Box b,int w,int h){
@@ -57,7 +57,7 @@ final class CharacterReferenceLayout {
         for(int[] viewport:new int[][]{{864,1536},{1080,2340},{1080,2400},{320,540},{480,720}}){
             int w=viewport[0],h=Math.max(viewport[1],naturalHeight(w));
             for(Box b:new Box[]{LOGO,BANNER,HERO,PANEL,HEADING,INPUT,DICE,RULES,SCROLL,RULE_TITLE,RULE_ONE,RULE_TWO,STATUS,BACK,PLAY}){assertInside(map(b,w,h),w,h);assertions++;}
-            for(Box[] pair:new Box[][]{{INPUT,DICE},{BACK,PLAY},{INPUT,RULES},{RULES,BACK},{BANNER,HERO},{HERO,PANEL}}){
+            for(Box[] pair:new Box[][]{{INPUT,DICE},{BACK,PLAY},{INPUT,RULES},{RULES,BACK},{STATUS,PLAY},{STATUS,BACK},{BANNER,HERO},{HERO,PANEL}}){
                 if(map(pair[0],w,h).intersects(map(pair[1],w,h)))throw new AssertionError("overlap");
                 assertions++;
             }
@@ -347,11 +347,15 @@ edit(p,[
 ])
 # Actual boundary checks using native text entry, not merely Java unit tests.
 edit(p,[
-("    tap(wait_node('character-random',lambda n:n.get('content-desc')=='สุ่ม' and n.get('clickable')=='true'))",'''    field=wait_node('character-input-boundary',lambda n:n.get('class')=='android.widget.EditText' and n.get('content-desc')=='กรอกชื่อตัวละคร')
-    tap(field);shell('input','text','AB');shell('input','keyevent','KEYCODE_BACK')
+("    tap(wait_node('character-random',lambda n:n.get('content-desc')=='สุ่ม' and n.get('clickable')=='true'))",'''    def hide_name_keyboard():
+        ime=shell('dumpsys','input_method')
+        if b'mInputShown=true' in ime or b'mShowRequested=true' in ime:
+            shell('input','keyevent','KEYCODE_BACK');time.sleep(.4)
+    field=wait_node('character-input-boundary',lambda n:n.get('class')=='android.widget.EditText' and n.get('content-desc')=='กรอกชื่อตัวละคร')
+    tap(field);shell('input','text','AB');hide_name_keyboard()
     tap(find_text('เริ่มเล่น','character-short-confirm'));find_text('ชื่อไม่ถูกต้อง','character-short-invalid')
     field=wait_node('character-input-long',lambda n:n.get('class')=='android.widget.EditText' and n.get('content-desc')=='กรอกชื่อตัวละคร')
-    tap(field);shell('input','keyevent','KEYCODE_MOVE_END');shell('input','keyevent','KEYCODE_DEL','KEYCODE_DEL');shell('input','text','ABCDEFGHIJKLMNOPQ');shell('input','keyevent','KEYCODE_BACK')
+    tap(field);shell('input','keyevent','KEYCODE_MOVE_END');shell('input','keyevent','KEYCODE_DEL','KEYCODE_DEL');shell('input','text','ABCDEFGHIJKLMNOPQ');hide_name_keyboard()
     tap(find_text('เริ่มเล่น','character-long-confirm'));find_text('ชื่อไม่ถูกต้อง','character-long-invalid')
     tap(wait_node('character-random',lambda n:n.get('content-desc')=='สุ่ม' and n.get('clickable')=='true'))''')
 ])
