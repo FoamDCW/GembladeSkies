@@ -162,7 +162,7 @@ final class CharacterCreation extends FrameLayout {
     }
     @Override protected void onSizeChanged(int w,int h,int ow,int oh){
         super.onSizeChanged(w,h,ow,oh);
-        int available=Math.max(dp(96),Math.min(dp(230),h-dp(430)));
+        int available=Math.max(dp(96),Math.min(dp(230),h-dp(490)));
         if(preview.getLayoutParams().height!=available){preview.getLayoutParams().height=available;preview.requestLayout();}
     }
     private void saveName(){
