@@ -127,6 +127,7 @@ def return_after_confirmation(tag):
             assert b'fidelity69 stage_glints=true material_relief=true lifecycle_preserved=true' in art,'Missing Build 69 integration'
             assert b'fidelity70 rendered_assets=5 native=true previous_fx=true' in art,'Missing new rendered material integration'
             assert b'fidelity71 painted_scene=true restored_stage=true cleaned_hero=true landmarks_preserved=true' in art,'Missing Build 71 painted layers'
+            assert b'fidelity72 curved_banner=true contour_refined=true style_cache=true clipped_scene=true' in art,'Missing Build 72 integration'
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
@@ -191,6 +192,14 @@ def return_after_confirmation(tag):
                 from statistics import median
                 data={'runs':[(int(f),int(ms),int(first),int(gap),int(c)) for (f,ms),(first,gap,_),c in zip(rows,gaps,cells)],'columns':['draws','elapsed_ms','first_frame_ms','max_gap_ms','distinct_atlas_cells']}
                 data['median']=[median(x) for x in zip(*data['runs'])]
+                work=log('GembladeCharacterArt')
+                counts=re.findall(rb'fx_scene_work draws=(\d+) rejected=(\d+)',work)[-3:]
+                assert len(counts)==3,'Missing scene workload evidence'
+                data['scene_work']=[{'draws':int(d),'clip_rejects':int(r)} for d,r in counts]
+                save(tag+'-fx-scene-work.txt',work)
+                data['comparison_distinct_cells']={'build70':{0:31,1:30,2:27}[tier],
+                                                   'build71':{0:31,1:21,2:22}[tier],
+                                                   'build72':data['median'][4]}
                 data['atlas']={'tier':tier,'cell':[aw,ah],'bytes':allocated,'full_bytes':389*172*32*4,'button_width':button_width}
                 data['process_memory_before']=mem_before
                 data['process_memory_after']=memory_snapshot(tag+'-after-fx')
