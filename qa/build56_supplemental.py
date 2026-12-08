@@ -125,6 +125,7 @@ def return_after_confirmation(tag):
             assert b'fidelity67 relief=true contact_shadow=true enhanced_gold=true' in art,'Missing Build 67 material integration'
             assert b'fidelity68 stage_crest=true localized_armor=true explicit_retirement=true' in art,'Missing Build 68 lifecycle/art integration'
             assert b'fidelity69 stage_glints=true material_relief=true lifecycle_preserved=true' in art,'Missing Build 69 integration'
+            assert b'fidelity70 rendered_assets=5 native=true previous_fx=true' in art,'Missing new rendered material integration'
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
