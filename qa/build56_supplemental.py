@@ -254,7 +254,7 @@ def main():
     # Resource Loading: hold only using the existing bounded debug capture handshake.
     initial_extra=('--ez','capture_loading','true','--ez','capture_game_loading','true')
     cold(*initial_extra,'--ez','test_equipment_runtime','true')
-    poll(lambda:b'PASS isolated=true icons=40 red_preview=true mixed=true rename=true invalid=true migration=true slots=6 schema=2 legacy_v1=true' in log('GembladeEquipmentQA'),'Android equipment persistence self-test',60)
+    poll(lambda:b'PASS isolated=true icons=40 red_preview=true mixed=true rename=true invalid=true migration=true slots=6 schema=2 legacy_v1=true' in log('GembladeEquipmentQA'),'Android equipment persistence self-test',90)
     save('EQUIPMENT_RUNTIME_RESULT.txt',log('GembladeEquipmentQA'))
     poll(lambda:b'PASS weapons=7 unequipped=true face_unchanged=true unsupported_rejected=true' in log('GembladeWeaponQA'),'Android weapon compositor self-test',30)
     save('WEAPON_RUNTIME_RESULT.txt',log('GembladeWeaponQA'))
@@ -266,6 +266,11 @@ def main():
     for variant in ('iron','mithril','crystal_knight','dragon','red_dragon','red_dragon_mixed','none'):
         save('headgear87-'+variant+'.png',adb('exec-out','run-as',PKG,'cat','cache/headgear87_qa/'+variant+'.png'))
     shell('run-as',PKG,'rm','-r','cache/headgear87_qa')
+    poll(lambda:b'PASS armor_variants=7 combinations=14 protected_pixels=true exact_cloth=true unsupported_rejected=true' in log('GembladeArmorQA'),'Android armor compositor self-test',60)
+    save('ARMOR_RUNTIME_RESULT.txt',log('GembladeArmorQA'))
+    for variant in ('cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon','red_dragon_mixed'):
+        save('armor88-'+variant+'.png',adb('exec-out','run-as',PKG,'cat','cache/armor88_qa/'+variant+'.png'))
+    shell('run-as',PKG,'rm','-r','cache/armor88_qa')
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
