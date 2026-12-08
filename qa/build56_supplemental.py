@@ -107,6 +107,11 @@ def return_after_confirmation(tag):
             text('ยืนยัน',tag+'-character-confirm')
         if REFERENCE_ENABLED:
             motion=prefs().get('motion','true')=='true'
+            if motion:
+                poll(lambda:b'rendered cycle=' in log('GembladeCharacterBlink'),'No rendered character blink',8)
+                save(tag+'-blink.txt',log('GembladeCharacterBlink'))
+            else:
+                assert b'rendered cycle=' not in log('GembladeCharacterBlink'),'Blink rendered with Motion disabled'
             before=log('GembladeCharacterStart')
             tap(node(tag+'-effect-random',lambda n:n.get('content-desc')=='สุ่ม' and n.get('clickable')=='true'))
             tap(text('เริ่มเล่น',tag+'-effect-start'))
