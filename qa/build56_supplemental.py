@@ -167,7 +167,7 @@ def return_after_confirmation(tag):
             text('บันทึกตัวละครแล้ว',tag+'-effect-saved')
             raw=adb('exec-out','run-as',PKG,'cat','shared_prefs/character_profile.xml')
             profile={n.get('name'):n.text for n in ET.fromstring(raw)}
-            assert profile.get('equipment_v1')=='1|cloth_armor,cloth_boots,cloth_cape,cloth_gloves,cloth_weapon|cloth_weapon,cloth_armor,-,cloth_cape,cloth_gloves,cloth_boots,-','Starter equipment missing or unexpected item granted'
+            assert profile.get('equipment_v1')=='2|cloth_armor,cloth_boots,cloth_cape,cloth_gloves,cloth_weapon|cloth_weapon,cloth_armor,-,cloth_cape,cloth_gloves,cloth_boots','Starter equipment missing or unexpected item granted'
             save(tag+'-equipment-profile.xml',raw)
             after=log('GembladeCharacterStart')
             assert after.count(b'started motion=')==before.count(b'started motion=')+1,'Missing or duplicate start effect'
@@ -254,7 +254,7 @@ def main():
     # Resource Loading: hold only using the existing bounded debug capture handshake.
     initial_extra=('--ez','capture_loading','true','--ez','capture_game_loading','true')
     cold(*initial_extra,'--ez','test_equipment_runtime','true')
-    poll(lambda:b'PASS isolated=true icons=40 red_preview=true mixed=true rename=true invalid=true migration=true' in log('GembladeEquipmentQA'),'Android equipment persistence self-test',30)
+    poll(lambda:b'PASS isolated=true icons=40 red_preview=true mixed=true rename=true invalid=true migration=true slots=6 schema=2 legacy_v1=true' in log('GembladeEquipmentQA'),'Android equipment persistence self-test',30)
     save('EQUIPMENT_RUNTIME_RESULT.txt',log('GembladeEquipmentQA'))
     poll(lambda:b'PASS weapons=7 unequipped=true face_unchanged=true unsupported_rejected=true' in log('GembladeWeaponQA'),'Android weapon compositor self-test',30)
     save('WEAPON_RUNTIME_RESULT.txt',log('GembladeWeaponQA'))
@@ -440,7 +440,7 @@ def main():
             text('บันทึกตัวละครแล้ว',tag+'-saved')
             ep=adb('exec-out','run-as',PKG,'cat','shared_prefs/character_profile.xml')
             equipment=next(n.text for n in ET.fromstring(ep) if n.get('name')=='equipment_v1')
-            assert equipment=='1|cloth_armor,cloth_boots,cloth_cape,cloth_gloves,cloth_weapon|cloth_weapon,cloth_armor,-,cloth_cape,cloth_gloves,cloth_boots,-','Starter equipment changed on re-entry'
+            assert equipment=='2|cloth_armor,cloth_boots,cloth_cape,cloth_gloves,cloth_weapon|cloth_weapon,cloth_armor,-,cloth_cape,cloth_gloves,cloth_boots','Starter equipment changed on re-entry'
             if i%2:
                 tap(text('กลับ',tag+'-back'))
             else:
