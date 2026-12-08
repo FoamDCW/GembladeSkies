@@ -165,6 +165,10 @@ def return_after_confirmation(tag):
             tap(text('เริ่มเล่น',tag+'-effect-start'))
             if motion: shot(tag+'-start-effect')
             text('บันทึกตัวละครแล้ว',tag+'-effect-saved')
+            raw=adb('exec-out','run-as',PKG,'cat','shared_prefs/character_profile.xml')
+            profile={n.get('name'):n.text for n in ET.fromstring(raw)}
+            assert profile.get('equipment_v1')=='1|cloth_armor,cloth_boots,cloth_cape,cloth_gloves,cloth_weapon|cloth_weapon,cloth_armor,-,cloth_cape,cloth_gloves,cloth_boots,-','Starter equipment missing or unexpected item granted'
+            save(tag+'-equipment-profile.xml',raw)
             after=log('GembladeCharacterStart')
             assert after.count(b'started motion=')==before.count(b'started motion=')+1,'Missing or duplicate start effect'
             assert (b'started motion='+str(motion).lower().encode()) in after,'Motion preference ignored'
@@ -427,6 +431,9 @@ def main():
             tap(text('เริ่มเล่น',tag+'-play'))
             poll(lambda:log('GembladeCharacterStart').count(b'completed cancelled=false')>completed,tag+' FX completion',10)
             text('บันทึกตัวละครแล้ว',tag+'-saved')
+            ep=adb('exec-out','run-as',PKG,'cat','shared_prefs/character_profile.xml')
+            equipment=next(n.text for n in ET.fromstring(ep) if n.get('name')=='equipment_v1')
+            assert equipment=='1|cloth_armor,cloth_boots,cloth_cape,cloth_gloves,cloth_weapon|cloth_weapon,cloth_armor,-,cloth_cape,cloth_gloves,cloth_boots,-','Starter equipment changed on re-entry'
             if i%2:
                 tap(text('กลับ',tag+'-back'))
             else:
