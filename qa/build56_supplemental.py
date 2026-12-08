@@ -2,6 +2,7 @@
 from pathlib import Path
 import os, re, subprocess, sys, time, xml.etree.ElementTree as ET
 CHARACTER_ENABLED=os.environ.get('GEMBLADE_CHARACTER')=='1'
+REFERENCE_ENABLED=os.environ.get('GEMBLADE_CHARACTER_REFERENCE')=='1'
 
 PKG='com.gemblade.skies'
 OUT=Path('qa-evidence'); OUT.mkdir(exist_ok=True)
@@ -28,7 +29,22 @@ def ui(tag):
     shell('uiautomator','dump','/sdcard/gemblade-qa.xml')
     data=adb('exec-out','cat','/sdcard/gemblade-qa.xml')
     save(tag+'.xml',data)
-    return [n.attrib for n in ET.fromstring(data).iter('node')]
+    nodes=[n.attrib for n in ET.fromstring(data).iter('node')]
+    # Recover only confirmed Pixel Launcher ANR; retain evidence, never suppress a game error.
+    title=next((n for n in nodes if n.get('package')=='android' and n.get('resource-id')=='android:id/alertTitle' and n.get('text')=="Pixel Launcher isn't responding"),None)
+    close=next((n for n in nodes if n.get('package')=='android' and n.get('resource-id')=='android:id/aerr_close' and n.get('text')=='Close app' and n.get('clickable')=='true'),None)
+    if title and close and REFERENCE_ENABLED:
+        events=adb('logcat','-b','events','-d')
+        last=shell('dumpsys','activity','lastanr')
+        assert b'com.google.android.apps.nexuslauncher' in last,'Unconfirmed launcher ANR'
+        assert not any(PKG.encode() in l and (b'am_anr' in l or b'am_crash' in l) for l in events.splitlines()),'Game ANR/crash before launcher recovery'
+        recoveries=list(OUT.glob('launcher-anr-*.xml'))
+        if len(recoveries)>=2:raise AssertionError('Repeated launcher ANR')
+        prefix='launcher-anr-'+str(len(recoveries)+1)
+        save(prefix+'.xml',data);save(prefix+'-lastanr.txt',last);save(prefix+'-events.txt',events);shot(prefix)
+        tap(close)
+        return []
+    return nodes
 def node(tag,predicate):
     def find():
         try: return next((n for n in ui(tag) if predicate(n)),None)
@@ -73,8 +89,17 @@ def return_after_confirmation(tag):
     if CHARACTER_ENABLED:
         text('สร้างตัวละคร',tag+'-character-heading')
         node(tag+'-character-field',lambda n:n.get('class')=='android.widget.EditText' and n.get('content-desc')=='กรอกชื่อตัวละคร')
-        text('สุ่ม',tag+'-character-random')
-        text('ยืนยัน',tag+'-character-confirm')
+        if REFERENCE_ENABLED:
+            node(tag+'-character-random',lambda n:n.get('content-desc')=='สุ่ม' and n.get('clickable')=='true')
+            text('เริ่มเล่น',tag+'-character-confirm')
+            text('ตั้งชื่อตัวละคร',tag+'-character-name-title')
+            text('กฎการตั้งชื่อ',tag+'-character-rules')
+            text('ความยาว 3 – 16 ตัวอักษร',tag+'-character-length')
+            text('ภาษาไทย อังกฤษ และตัวเลข (0–9)',tag+'-character-alphabet')
+            assert b'opened dedicated_reference_scene=true' in log('GembladeCharacter'),'Not the dedicated screen'
+        else:
+            text('สุ่ม',tag+'-character-random')
+            text('ยืนยัน',tag+'-character-confirm')
         back=text('กลับ',tag+'-character-back')
         shot(tag+'-character')
         tap(back)
