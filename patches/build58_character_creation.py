@@ -208,7 +208,7 @@ edit(java/'MainActivity.java',[
 ('gameLoading=null;if(audio!=null){audio.release();audio=null;}root=null;','gameLoading=null;characterCreation=null;if(audio!=null){audio.release();audio=null;}root=null;')
 ])
 edit(java/'TitleRoot.java',[
-('    final TextView version;','    final TextView version;\\n    private CharacterCreation characterCreation;'),
+('    final TextView version;','    final TextView version;\n    private CharacterCreation characterCreation;'),
 ('    @Override protected void onMeasure(int ws,int hs)', '''    void showCharacterCreation(CharacterCreation view){
         if(characterCreation!=null)clearCharacterCreation();
         characterCreation=view;
@@ -220,7 +220,7 @@ edit(java/'TitleRoot.java',[
         start.setVisibility(View.VISIBLE);settings.setVisibility(View.VISIBLE);info.setVisibility(View.VISIBLE);requestLayout();
     }
     @Override protected void onMeasure(int ws,int hs)'''),
-('        settings.setSecondaryWidth(sharedWidth);info.setSecondaryWidth(sharedWidth);','        settings.setSecondaryWidth(sharedWidth);info.setSecondaryWidth(sharedWidth);\\n        if(characterCreation!=null)characterCreation.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY));'),
+('        settings.setSecondaryWidth(sharedWidth);info.setSecondaryWidth(sharedWidth);','        settings.setSecondaryWidth(sharedWidth);info.setSecondaryWidth(sharedWidth);\n        if(characterCreation!=null)characterCreation.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY));'),
 ('place(version,TitleLayout.VERSION);}','place(version,TitleLayout.VERSION);if(characterCreation!=null)characterCreation.layout(0,0,right-left,bottom-top);}')
 ])
 edit(java/'TitleLoading.java',[('หน้าถัดไปยังไม่เปิดใช้งาน','พร้อมสร้างตัวละคร')])
