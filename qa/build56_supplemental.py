@@ -129,6 +129,7 @@ def return_after_confirmation(tag):
             assert b'fidelity71 painted_scene=true restored_stage=true cleaned_hero=true landmarks_preserved=true' in art,'Missing Build 71 painted layers'
             assert b'fidelity72 curved_banner=true contour_refined=true style_cache=true clipped_scene=true' in art,'Missing Build 72 integration'
             assert b'fidelity73 uniform_sky=true luminous_stage=true crystal_light=true' in art,'Missing Build 73 integration'
+            assert b'fidelity74 standalone_hero=true hero=482x498 blink=90x44 boot_anchor=486 stage=64,698,800,865' in art,'Missing verified new hero integration'
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
@@ -158,7 +159,7 @@ def return_after_confirmation(tag):
             timing=re.findall(rb'timing first_frame_ms=(\d+) max_gap_ms=(\d+) frames=(\d+)',after)
             assert timing and int(timing[-1][2])==frames,'Missing animation timing data'
             assert b'scheduler=vsync_guarded duration_ms=780' in after,'Missing guarded vsync scheduler'
-            assert b'scheduler73=direct_vsync_invalidation' in after,'Missing Build 73 direct scheduling'
+            assert b'scheduler74=restored_vsync_callback' in after,'Missing restored guarded vsync callback'
             assert b'home_locked=true' in after,'Home gate not preserved'
             ready=re.findall(rb'atlas_ready cells=32 cell=(\d+)x(\d+) native_button=true bytes=(\d+) tier=(\d+) width=(\d+)',after)
             assert ready,'Missing adaptive independent FX atlas'
@@ -202,7 +203,8 @@ def return_after_confirmation(tag):
                 data['comparison_distinct_cells']={'build70':{0:31,1:30,2:27}[tier],
                                                    'build71':{0:31,1:21,2:22}[tier],
                                                    'build72':{0:30,1:22,2:24}[tier],
-                                                   'build73':data['median'][4]}
+                                                   'build73':{0:25,1:17,2:17}[tier],
+                                                   'build74':data['median'][4]}
                 data['atlas']={'tier':tier,'cell':[aw,ah],'bytes':allocated,'full_bytes':389*172*32*4,'button_width':button_width}
                 data['process_memory_before']=mem_before
                 data['process_memory_after']=memory_snapshot(tag+'-after-fx')
