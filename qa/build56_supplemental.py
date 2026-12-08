@@ -256,6 +256,11 @@ def main():
     cold(*initial_extra,'--ez','test_equipment_runtime','true')
     poll(lambda:b'PASS isolated=true icons=40 red_preview=true mixed=true rename=true invalid=true migration=true' in log('GembladeEquipmentQA'),'Android equipment persistence self-test',30)
     save('EQUIPMENT_RUNTIME_RESULT.txt',log('GembladeEquipmentQA'))
+    poll(lambda:b'PASS weapons=7 unequipped=true face_unchanged=true unsupported_rejected=true' in log('GembladeWeaponQA'),'Android weapon compositor self-test',30)
+    save('WEAPON_RUNTIME_RESULT.txt',log('GembladeWeaponQA'))
+    for variant in ('none','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
+        save('weapon85-'+variant+'.png',adb('exec-out','run-as',PKG,'cat','cache/weapon85_qa/'+variant+'.png'))
+    shell('run-as',PKG,'rm','-r','cache/weapon85_qa')
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
