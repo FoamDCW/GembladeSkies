@@ -239,12 +239,12 @@ edit(root/'tools/emulator_check.py',[
     find_text('ชื่อไม่ถูกต้อง','character-invalid')
     tap(find_text('สุ่ม','character-random'))
     edit_node=wait_node('character-field',lambda n:n.get('class')=='android.widget.EditText' and n.get('content-desc')=='กรอกชื่อตัวละคร')
-    selected=edit_node.get('text','')
-    assert re.fullmatch(r'[A-Za-z0-9]{2,12}',selected),selected
+    saved_character_name=edit_node.get('text','')
+    assert re.fullmatch(r'[A-Za-z0-9]{2,12}',saved_character_name),saved_character_name
     tap(find_text('ยืนยัน','character-confirm'))
     find_text('บันทึกตัวละครแล้ว','character-saved')
     data=adb('exec-out','run-as',PKG,'cat','shared_prefs/character_profile.xml')
-    assert any(n.get('name')=='name' and n.text==selected for n in ET.fromstring(data)), 'Profile not persisted'
+    assert any(n.get('name')=='name' and n.text==saved_character_name for n in ET.fromstring(data)), 'Profile not persisted'
     (OUT/'character-profile.xml').write_bytes(data);shot('05-character-creation-saved')
     tap(find_text('กลับ','character-back'))
     find_id('start_game');shot('05-title-return')'''),
@@ -253,7 +253,7 @@ edit(root/'tools/emulator_check.py',[
 ("    tap(find_text('ตกลง','game-retry-confirm'))\n    find_id('start_game')",'''    tap(find_text('ตกลง','game-retry-confirm'))
     find_text('สร้างตัวละคร','character-after-relaunch')
     restored=wait_node('character-restored-name',lambda n:n.get('class')=='android.widget.EditText' and n.get('content-desc')=='กรอกชื่อตัวละคร')
-    assert restored.get('text')==selected,'Saved profile not restored after process restart'
+    assert restored.get('text')==saved_character_name,('Saved profile not restored after process restart',saved_character_name,restored.get('text'))
     tap(find_text('กลับ','character-retry-back'));find_id('start_game')
     character_log=adb('logcat','-d','-s','GembladeHaptic:I','*:S')
     for control in (b'character_random',b'character_confirm',b'character_back'):
