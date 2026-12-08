@@ -97,6 +97,11 @@ def return_after_confirmation(tag):
             text('ความยาว 3 – 16 ตัวอักษร',tag+'-character-length')
             text('ภาษาไทย อังกฤษ และตัวเลข (0–9)',tag+'-character-alphabet')
             assert b'opened dedicated_reference_scene=true' in log('GembladeCharacter'),'Not the dedicated screen'
+            fit=re.findall(rb'safe width=(\d+) height=(\d+) viewport=(\d+) keyboard=false logo=(\d+),(\d+) play=(\d+),(\d+)',log('GembladeCharacterLayout'))
+            assert fit,'No measured safe viewport geometry'
+            w,h,viewport,lt,lb,pt,pb=map(int,fit[-1])
+            assert h==viewport and 0<lt<lb<pt<pb<=h,('Unsafe viewport',fit[-1])
+            save(tag+'-safe-layout.txt',log('GembladeCharacterLayout'))
         else:
             text('สุ่ม',tag+'-character-random')
             text('ยืนยัน',tag+'-character-confirm')

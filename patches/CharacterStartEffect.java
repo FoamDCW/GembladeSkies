@@ -77,8 +77,8 @@ final class CharacterStartEffect extends View {
         p.setAlpha(255);p.setStyle(Paint.Style.FILL);
         // Both swords pivot independently, meet at the gold crest, then settle.
         float spread=running?(float)(Math.sin(Math.PI*t)*22f*Math.cos(t*Math.PI*1.35)):0f;
-        float size=h*.45f;
-        c.save();c.translate(w*.5f-size*.5f,h*.025f);c.scale(size/100f,size/100f);
+        float size=h*.39f;
+        c.save();c.translate(w*.5f-size*.5f,h*.015f);c.scale(size/100f,size/100f);
         sword(c,-42f-spread,-1f,envelope);
         sword(c,42f+spread,1f,envelope);
         c.restore();
