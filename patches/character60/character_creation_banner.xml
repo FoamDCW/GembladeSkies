@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="548dp" android:height="153dp" android:viewportWidth="548" android:viewportHeight="153">
+<path android:pathData="M0,77 L32,59 L49,35 L85,39 L103,23 L202,31 L250,19 L274,0 L298,19 L346,31 L445,23 L463,39 L499,35 L516,59 L548,77 L516,93 L499,117 L463,113 L445,129 L346,121 L298,134 L274,153 L250,134 L202,121 L103,129 L85,113 L49,117 L32,93 Z"><aapt:attr name="android:fillColor"><gradient android:startX="0" android:startY="0" android:endX="0" android:endY="153" android:type="linear"><item android:color="#FFFFF0C1" android:offset="0"/><item android:color="#FFB87018" android:offset="0.25"/><item android:color="#FFFFE2A3" android:offset="0.5"/><item android:color="#FF78400D" android:offset="0.75"/><item android:color="#FFFFD978" android:offset="1"/></gradient></aapt:attr></path>
+<path android:pathData="M34,77 L61,51 L98,44 L205,42 L274,20 L343,42 L450,44 L487,51 L514,77 L487,102 L450,109 L343,111 L274,133 L205,111 L98,109 L61,102 Z" android:fillColor="#FF072654" android:strokeColor="#FFFFE5A2" android:strokeWidth="5"/>
+<path android:pathData="M50,77 L76,58 L107,54 L205,53 L274,32 L343,53 L441,54 L472,58 L498,77 L472,94 L441,99 L343,100 L274,121 L205,100 L107,99 L76,94 Z"><aapt:attr name="android:fillColor"><gradient android:startX="0" android:startY="0" android:endX="0" android:endY="153" android:type="linear"><item android:color="#FF0758AE" android:offset="0"/><item android:color="#FF082654" android:offset="0.3333333333333333"/><item android:color="#FF0B3B87" android:offset="0.6666666666666666"/><item android:color="#FF0E77C3" android:offset="1"/></gradient></aapt:attr></path>
+<path android:pathData="M274,5 L291,22 L274,39 L257,22 Z" android:fillColor="#FF16B9F7" android:strokeColor="#FFFFDC84" android:strokeWidth="3"/>
+<path android:pathData="M274,5 L274,22 L257,22 Z" android:fillColor="#FFD8FFFF"/>
+<path android:pathData="M49,64 L62,77 L49,90 L36,77 Z" android:fillColor="#FF16B9F7" android:strokeColor="#FFFFDC84" android:strokeWidth="3"/>
+<path android:pathData="M49,64 L49,77 L36,77 Z" android:fillColor="#FFD8FFFF"/>
+<path android:pathData="M499,64 L512,77 L499,90 L486,77 Z" android:fillColor="#FF16B9F7" android:strokeColor="#FFFFDC84" android:strokeWidth="3"/>
+<path android:pathData="M499,64 L499,77 L486,77 Z" android:fillColor="#FFD8FFFF"/>
+</vector>

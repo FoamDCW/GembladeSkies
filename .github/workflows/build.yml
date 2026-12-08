@@ -2,7 +2,7 @@ name: Android title screen - build from source archive
 on:
   push:
     branches: [main]
-    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py', 'patches/check_static_cache_order.py', 'patches/generate_native_band.py', 'patches/MeshBudget.java', 'patches/SparseMesh.java', 'patches/TitleResources.java', 'patches/TitleLoading.java', 'patches/RendererMemo.java', 'patches/generate_loading_scenes.py', 'patches/DebugCapture.java', 'patches/GameLoadingAtmosphere.java', 'game-loading-reference.webp', 'patches/align_game_loading_scene.py', 'patches/SceneBands.java', 'patches/build56_interaction_motion.py', 'patches/build57_haptic_compat.py', 'patches/build58_character_creation.py', 'patches/build59_character_reference.py', 'qa/build56_supplemental.py']
+    paths: ['GembladeSkies_TitleScreen_0.1.0_Source.zip', 'title-start-premium.webp', 'title-secondary-premium.webp', 'title-cast-update.zip', '.github/workflows/build.yml', 'patches/CastMotion.java', 'patches/TitleButton.java', 'patches/TitleAudio.java', 'patches/MainActivity.java', 'patches/generate_title_audio.py', 'patches/TitleAtmosphere.java', 'patches/RenderCadence.java', 'patches/AdaptiveRenderCadence.java', 'patches/PreparedMesh.java', 'patches/FairyLayer.java', 'patches/generate_fairy_layer.py', 'patches/generate_cast_layers.py', 'patches/check_static_cache_order.py', 'patches/generate_native_band.py', 'patches/MeshBudget.java', 'patches/SparseMesh.java', 'patches/TitleResources.java', 'patches/TitleLoading.java', 'patches/RendererMemo.java', 'patches/generate_loading_scenes.py', 'patches/DebugCapture.java', 'patches/GameLoadingAtmosphere.java', 'game-loading-reference.webp', 'patches/align_game_loading_scene.py', 'patches/SceneBands.java', 'patches/build56_interaction_motion.py', 'patches/build57_haptic_compat.py', 'patches/build58_character_creation.py', 'patches/build59_character_reference.py', 'patches/build60_character_art.py', 'patches/character60/**', 'qa/build56_supplemental.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -1001,6 +1001,8 @@ jobs:
         run: python3 patches/build58_character_creation.py source/GembladeSkies
       - name: Integrate Build 59 reference-based name-only screen
         run: python3 patches/build59_character_reference.py source/GembladeSkies
+      - name: Integrate Build 60 isolated Character Creation artwork
+        run: "$RUNNER_TEMP/fairy-venv/bin/python" patches/build60_character_art.py source/GembladeSkies
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
