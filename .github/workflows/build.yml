@@ -1002,7 +1002,8 @@ jobs:
       - name: Integrate Build 59 reference-based name-only screen
         run: python3 patches/build59_character_reference.py source/GembladeSkies
       - name: Integrate Build 60 isolated Character Creation artwork
-        run: "$RUNNER_TEMP/fairy-venv/bin/python" patches/build60_character_art.py source/GembladeSkies
+        run: |
+          "$RUNNER_TEMP/fairy-venv/bin/python" patches/build60_character_art.py source/GembladeSkies
       - name: Verify pure Java layout
         working-directory: source/GembladeSkies
         run: bash tools/check-layout.sh
