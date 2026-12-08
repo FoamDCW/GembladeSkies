@@ -90,6 +90,10 @@ edit(java/'CharacterReferenceLayout.java',[
 ])
 edit(java/'CharacterCreation.java',[
 ('board.addView(scene);','board.addView(scene.backdrop);board.addView(scene);'),
+('    private Button button(String title,boolean primary,TitleResources resources,InteractionFeedback interaction){','''    private BitmapFactory.Options buttonDecodeOptions(){
+        BitmapFactory.Options o=new BitmapFactory.Options();o.inScaled=false;return o;
+    }
+    private Button button(String title,boolean primary,TitleResources resources,InteractionFeedback interaction){'''),
 ('board.place(banner,BANNER,53,0);','board.place(banner,BANNER,58,0);'),
 ('board.place(heading,HEADING,48,0);','board.place(heading,HEADING,51,0);'),
 ('board.place(name,INPUT,32,1);','board.place(name,INPUT,35,1);'),
@@ -98,7 +102,7 @@ edit(java/'CharacterCreation.java',[
 ('board.place(rule2,RULE_TWO,23,0);','board.place(rule2,RULE_TWO,26,0);'),
 ('board.place(backButton,BACK,43,4);board.place(play,PLAY,43,0);','board.place(backButton,BACK,47,4);board.place(play,PLAY,49,0);'),
 ('board.place(startEffect,PLAY,0,0);','board.place(startEffect,PLAY_EFFECT,0,0);'),
-('resources.image(primary?R.drawable.title_start_premium:R.drawable.title_secondary_premium)','resources.image(primary?R.drawable.character_creation_play:R.drawable.character_creation_back)'),
+('resources.image(primary?R.drawable.title_start_premium:R.drawable.title_secondary_premium)','BitmapFactory.decodeResource(getResources(),primary?R.drawable.character_creation_play:R.drawable.character_creation_back,buttonDecodeOptions())'),
 ('''            getChildAt(0).measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY));''','''            for(int i=0;i<2;i++)getChildAt(i).measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY));'''),
 ('''            int w=r-l,h=b-t;getChildAt(0).layout(0,0,w,h);''','''            int w=r-l,h=b-t;for(int i=0;i<2;i++)getChildAt(i).layout(0,0,w,h);'''),
 ('''        private final Bitmap hero,cloud,plate,blink;
