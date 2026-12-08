@@ -100,6 +100,23 @@ def return_after_confirmation(tag):
         else:
             text('สุ่ม',tag+'-character-random')
             text('ยืนยัน',tag+'-character-confirm')
+        if REFERENCE_ENABLED:
+            motion=prefs().get('motion','true')=='true'
+            before=log('GembladeCharacterStart')
+            tap(node(tag+'-effect-random',lambda n:n.get('content-desc')=='สุ่ม' and n.get('clickable')=='true'))
+            tap(text('เริ่มเล่น',tag+'-effect-start'))
+            if motion: shot(tag+'-start-effect')
+            text('บันทึกตัวละครแล้ว',tag+'-effect-saved')
+            after=log('GembladeCharacterStart')
+            assert after.count(b'started motion=')==before.count(b'started motion=')+1,'Missing or duplicate start effect'
+            assert (b'started motion='+str(motion).lower().encode()) in after,'Motion preference ignored'
+            results=re.findall(rb'completed cancelled=false frames=(\d+) elapsed_ms=(\d+)',after)
+            assert results,'No successful effect completion'
+            frames,elapsed=map(int,results[-1])
+            if motion: assert frames>0 and elapsed>=750,('Animation did not render or finished early',frames,elapsed)
+            else: assert frames==0,('Motion disabled but frames drawn',frames)
+            assert b'home_locked=true' in after,'Home gate not preserved'
+            save(tag+'-character-start-effect.txt',after)
         back=text('กลับ',tag+'-character-back')
         shot(tag+'-character')
         tap(back)

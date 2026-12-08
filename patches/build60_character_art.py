@@ -141,3 +141,41 @@ edit(root/'tools/emulator_check.py',[
 assert all(hashlib.sha256(p.read_bytes()).hexdigest()==v for p,v in before.items()),'Previously approved resources modified'
 assert len([p for p in res.rglob('*') if p.is_file() and p not in before])==5
 print('BUILD60_ART PASS: five isolated resource additions, prior resource hashes unchanged; visual acceptance pending')
+
+# Build 60 follow-up: actual Start Playing button feedback. Keep Home locked.
+shutil.copyfile(repo/'CharacterStartEffect.java',java/'CharacterStartEffect.java')
+edit(java/'CharacterCreation.java',[
+('    private boolean saving;','    private boolean saving, motionAllowed;\n    private final CharacterStartEffect startEffect;'),
+('        board.place(backButton,BACK,43,4);board.place(play,PLAY,49,5);','''        board.place(backButton,BACK,43,4);board.place(play,PLAY,49,0);
+        startEffect=new CharacterStartEffect(c);board.place(startEffect,PLAY,0,0);'''),
+('        play.setOnClickListener(v->{feedback.play("character_confirm",true);saveName();});','        play.setOnClickListener(v->{if(!saving){feedback.play("character_confirm",true);saveName();}});'),
+('if(action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){feedback.play("character_confirm",true);saveName();return true;}','if(action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){if(!saving){feedback.play("character_confirm",true);saveName();}return true;}'),
+('    void setActive(boolean active,boolean motion){scene.setActive(active&&motion);}','''    void setActive(boolean active,boolean motion){
+        motionAllowed=active&&motion;
+        scene.setActive(motionAllowed);
+        if(!motionAllowed)startEffect.cancel();
+    }'''),
+('''        saving=true;
+        try{
+            if(!value.equals(lastSaved)){''','''        saving=true;
+        boolean effectStarted=false;
+        try{
+            if(!value.equals(lastSaved)){'''),
+('''            hideKeyboard();name.clearFocus();board.requestFocus();savedStatus();
+        }finally{saving=false;}
+    }''','''            hideKeyboard();name.clearFocus();board.requestFocus();
+            // Only a validated, successfully persisted name may trigger the effect.
+            effectStarted=true;
+            startEffect.play(motionAllowed,this::finishStartPlaying);
+        }finally{if(!effectStarted)saving=false;}
+    }
+    private void finishStartPlaying(){
+        saving=false;savedStatus();
+        // Home remains deliberately locked until the visual acceptance milestone.
+        // Future navigation belongs here, after the effect completes, not in the click handler.
+        android.util.Log.i("GembladeCharacterStart","home_locked=true");
+    }'''),
+('                    if(item.text()>0)t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,item.text()*s);','''                    if(item.text()>0)t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,item.text()*s);
+                    if(item.box()==PLAY&&v instanceof Button)t.setPadding(0,Math.round(34*s),0,0);''')
+])
+print('BUILD60_START_EFFECT PASS: isolated gold glow, articulated crossed swords, valid-name gate and motion preference')
