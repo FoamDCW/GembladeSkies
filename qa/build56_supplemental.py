@@ -97,7 +97,16 @@ def memory_snapshot(tag):
     data={'pid':pid.decode(),'pss_kib':int(pss.group(1)),'rss_kib':int(rss.group(1)) if rss else None}
     save(tag+'-memory.json',json.dumps(data,indent=2).encode())
     return data
+def assert_auto_entry(tag):
+    text('สร้างตัวละคร',tag+'-automatic-heading')
+    assert not any(n.get('text')=='ตกลง' for n in ui(tag+'-auto-no-confirm')),tag+' unexpected confirmation'
+    data=log('GembladeGameLoad')
+    completed=re.findall(rb'complete_100 generation=(\d+) confirmation=false',data)
+    transitions=re.findall(rb'auto_transition generation=(\d+) confirmation=false',data)
+    assert completed and completed==transitions and len(set(transitions))==len(transitions),tag+' missing or duplicate auto transition'
+    save(tag+'-game-auto.txt',data)
 def return_after_confirmation(tag):
+    assert_auto_entry(tag)
     if CHARACTER_ENABLED:
         text('สร้างตัวละคร',tag+'-character-heading')
         node(tag+'-character-field',lambda n:n.get('class')=='android.widget.EditText' and n.get('content-desc')=='กรอกชื่อตัวละคร')
@@ -206,7 +215,8 @@ def return_after_confirmation(tag):
                                                    'build72':{0:30,1:22,2:24}[tier],
                                                    'build73':{0:25,1:17,2:17}[tier],
                                                    'build74':{0:30,1:21,2:23}[tier],
-                                                   'build75':data['median'][4]}
+                                                   'build75':{0:29,1:21,2:23}[tier],
+                                                   'build76':data['median'][4]}
                 data['atlas']={'tier':tier,'cell':[aw,ah],'bytes':allocated,'full_bytes':389*172*32*4,'button_width':button_width}
                 data['process_memory_before']=mem_before
                 data['process_memory_after']=memory_snapshot(tag+'-after-fx')
@@ -299,7 +309,15 @@ def main():
     text('กำลังโหลดทรัพยากร...','game-before-home')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeGameFx'),'game animation')
     background_loading('GembladeGameFx',initial_extra,'กำลังโหลดทรัพยากร...','game')
-    acknowledge('game');tap(text('ตกลง','game-gate'));return_after_confirmation('game-return')
+    # Finish the actual load in the background; transition only when foreground.
+    previous=log('GembladeGameLoad').count(b'auto_transition generation=')
+    shell('input','keyevent','KEYCODE_HOME')
+    time.sleep(1)
+    acknowledge('game')
+    poll(lambda:b'auto_deferred_background generation=' in log('GembladeGameLoad'),'Completion did not defer in background')
+    assert log('GembladeGameLoad').count(b'auto_transition generation=')==previous
+    launch(*initial_extra)
+    return_after_confirmation('game-return')
     # Motion OFF: persisted; no loading or title motion scheduler logs on cold launch.
     open_settings('motion-off');toggle('เอฟเฟกต์เคลื่อนไหว','motion-off-toggle',False);close_settings('motion-off-save',True)
     assert prefs()['motion']=='false'
@@ -325,8 +343,7 @@ def main():
         time.sleep(3)
         game_off=log('GembladeGameFx')
         assert not any(marker in game_off for marker in (b'resumed phase_ms=',b'frame=1 phase_ms=',b'cadence_ms=')),size+' game motion with off preference'
-        acknowledge('game');n=text('ตกลง',size+'-gate');shot(size+'-gate')
-        tap(n);return_after_confirmation(size+'-title-return')
+        acknowledge('game');return_after_confirmation(size+'-title-return')
         for tag in ('GembladeResourceFx','GembladeRender','GembladeGameFx'):save(size+'-'+tag+'.txt',log(tag))
     # Real Compact and Full atlas coverage with Motion ON, not a debug override.
     # Existing three portrait screenshots and Motion OFF assertions stay intact.
@@ -344,7 +361,7 @@ def main():
             tap(byid('start_game',tag+'-start'))
             poll(lambda:b'capture_ready step=2' in log('GembladeGameLoad'),tag+' game ready')
             acknowledge('game')
-            tap(text('ตกลง',tag+'-gate'))
+            assert_auto_entry(tag)
             return_after_confirmation(tag)
         import json
         evidence=[json.loads((OUT/(tag+'-fx-benchmark.json')).read_text()) for tag in
@@ -389,7 +406,7 @@ def main():
             tap(byid('start_game',tag+'-start'))
             poll(lambda:log('GembladeGameLoad').count(b'capture_ready step=2')>gates,tag+' game loading ready')
             acknowledge('game')
-            tap(text('ตกลง',tag+'-gate'))
+            assert_auto_entry(tag)
             text('สร้างตัวละคร',tag+'-heading')
             active=memory_snapshot(tag+'-character')
             assert active['pid']==baseline['pid']
@@ -443,7 +460,7 @@ def main():
     text('โหลดทรัพยากรไม่สำเร็จ','resource-retry-heading');shot('resource-retry')
     tap(text('ลองใหม่','resource-retry'));byid('start_game','resource-retry-return')
     tap(byid('start_game','game-retry-start'));text('โหลดทรัพยากรไม่สำเร็จ','game-retry-heading');shot('game-retry')
-    tap(text('ลองใหม่','game-retry'));text('ตกลง','game-retry-gate')
+    tap(text('ลองใหม่','game-retry'));assert_auto_entry('game-retry')
     assert_haptic('resource_retry',True,True);assert_haptic('game_retry',True,True)
     shell('input','keyevent','KEYCODE_BACK');byid('start_game','back-from-game')
     save('retry-haptic.txt',log('GembladeHaptic'))
