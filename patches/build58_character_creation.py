@@ -1,7 +1,8 @@
 """First Character Creation milestone: native name entry and persistent profile.
 
-Uses existing independent game assets provisionally; no screenshot crops or
-changes to existing artwork. Full character customization is not implemented.
+Name-only screen per user request. Reuse the exact live TitleRoot/TitleScene,
+including original logo, characters, background, rendering and motion. Only the
+menu overlay is replaced; no character customization or new artwork.
 """
 from pathlib import Path
 import sys, hashlib
@@ -86,37 +87,26 @@ final class CharacterCreation extends FrameLayout {
     private final java.util.Random random=new java.util.Random();
     private final ScrollView scroll;
     private final LinearLayout content;
-    private final ImageView preview;
     private int insetL,insetT,insetR,insetB;
 
-    CharacterCreation(Context c,TitleResources resources,Bitmap scene,Bitmap hero,
+    CharacterCreation(Context c,TitleResources resources,
                       InteractionFeedback interaction,Feedback feedback,Runnable back){
         super(c);
         profile=c.getSharedPreferences("character_profile",Context.MODE_PRIVATE);
-        setBackgroundColor(0xff061b47);
-        ImageView bg=new ImageView(c);bg.setImageBitmap(scene);bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        bg.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        addView(bg,new LayoutParams(-1,-1));
-        View shade=new View(c);shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0x18051a41,0x18051a41,0xcc051530}));addView(shade,new LayoutParams(-1,-1));
+        // This transparent overlay is installed over the existing TitleRoot.scene.
+        // It does not draw any scene, logo, character, or full-screen dim layer.
         scroll=new ScrollView(c);scroll.setFillViewport(true);scroll.setClipToPadding(true);
-        content=new LinearLayout(c);content.setOrientation(LinearLayout.VERTICAL);content.setGravity(Gravity.CENTER_HORIZONTAL);
+        content=new LinearLayout(c);content.setOrientation(LinearLayout.VERTICAL);content.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         content.setFocusableInTouchMode(true);scroll.addView(content,new ScrollView.LayoutParams(-1,-2));addView(scroll,new LayoutParams(-1,-1));
 
-        ImageView logo=new ImageView(c);logo.setImageBitmap(resources.image(R.drawable.title_logo));logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        logo.setContentDescription("Gemblade Skies");content.addView(logo,new LinearLayout.LayoutParams(-1,dp(76)));
-        preview=new ImageView(c);preview.setImageBitmap(hero);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        preview.setContentDescription("ตัวอย่างฮีโร่ชั่วคราว");
-        content.addView(preview,new LinearLayout.LayoutParams(-1,dp(160)));
-
         LinearLayout panel=new LinearLayout(c);panel.setOrientation(LinearLayout.VERTICAL);panel.setGravity(Gravity.CENTER_HORIZONTAL);
-        panel.setPadding(dp(12),dp(8),dp(12),dp(8));
+        panel.setPadding(dp(10),dp(5),dp(10),dp(5));
         panel.setBackground(frame(0xef0a2148,0xe80a376a,14));
         content.addView(panel,new LinearLayout.LayoutParams(-1,-2));
-        TextView title=label("สร้างตัวละคร",23,true);panel.addView(title,new LinearLayout.LayoutParams(-1,dp(38)));
-        TextView prompt=label("ตั้งชื่อตัวละครของคุณ",15,false);panel.addView(prompt,new LinearLayout.LayoutParams(-1,dp(27)));
+        TextView title=label("สร้างตัวละคร",23,true);panel.addView(title,new LinearLayout.LayoutParams(-1,dp(31)));
+        TextView prompt=label("ตั้งชื่อตัวละครของคุณ",15,false);panel.addView(prompt,new LinearLayout.LayoutParams(-1,dp(24)));
         LinearLayout entry=new LinearLayout(c);entry.setGravity(Gravity.CENTER_VERTICAL);
-        panel.addView(entry,new LinearLayout.LayoutParams(-1,dp(52)));
+        panel.addView(entry,new LinearLayout.LayoutParams(-1,dp(48)));
         name=new EditText(c);name.setSingleLine(true);name.setTextSize(17);name.setTextColor(0xfff2f7ff);
         name.setHintTextColor(0xffb7c9e3);name.setHint("กรอกชื่อตัวละคร");name.setContentDescription("กรอกชื่อตัวละคร");
         name.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -130,7 +120,7 @@ final class CharacterCreation extends FrameLayout {
         TextView rules=label("2–12 ตัวอักษร (ไทย / อังกฤษ / ตัวเลข)\\nห้ามใช้ช่องว่างและสัญลักษณ์พิเศษ",13,false);
         rules.setGravity(Gravity.CENTER);rules.setPadding(0,dp(4),0,dp(3));panel.addView(rules,new LinearLayout.LayoutParams(-1,-2));
         status=label("",14,false);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        panel.addView(status,new LinearLayout.LayoutParams(-1,-2));status.setMinHeight(dp(26));
+        panel.addView(status,new LinearLayout.LayoutParams(-1,-2));status.setMinHeight(dp(22));
         String saved=profile.getString("name","");
         if(CharacterName.valid(saved)){name.setText(saved);status.setText("บันทึกตัวละครแล้ว");status.setTextColor(0xff9ff4bb);}
         name.addTextChangedListener(new TextWatcher(){
@@ -140,13 +130,15 @@ final class CharacterCreation extends FrameLayout {
         });
         randomButton.setOnClickListener(v->{feedback.play("character_random",false);name.setText(CharacterName.randomDifferent(name.getText().toString(),random));name.setSelection(name.length());});
         Button confirm=button("ยืนยัน",true,resources,interaction);
-        panel.addView(confirm,new LinearLayout.LayoutParams(-1,dp(72)));
+        LinearLayout actions=new LinearLayout(c);actions.setGravity(Gravity.CENTER_VERTICAL);panel.addView(actions,new LinearLayout.LayoutParams(-1,dp(58)));
         confirm.setOnClickListener(v->{feedback.play("character_confirm",true);saveName();});
         name.setOnEditorActionListener((v,action,event)->{
             if(action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){feedback.play("character_confirm",true);saveName();return true;}
             return false;
         });
-        Button backButton=button("กลับ",false,resources,interaction);content.addView(backButton,new LinearLayout.LayoutParams(dp(126),dp(48)));
+        Button backButton=button("กลับ",false,resources,interaction);
+        actions.addView(backButton,new LinearLayout.LayoutParams(0,dp(48),1));
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,dp(58),2);cp.leftMargin=dp(4);actions.addView(confirm,cp);
         backButton.setOnClickListener(v->{feedback.play("character_back",false);hideKeyboard();back.run();});
         content.requestFocus();
         setOnApplyWindowInsetsListener((v,in)->{
@@ -159,11 +151,6 @@ final class CharacterCreation extends FrameLayout {
             }
             scroll.setPadding(insetL+dp(12),insetT+dp(6),insetR+dp(12),insetB+dp(6));return in;
         });
-    }
-    @Override protected void onSizeChanged(int w,int h,int ow,int oh){
-        super.onSizeChanged(w,h,ow,oh);
-        int available=Math.max(dp(96),Math.min(dp(230),h-dp(490)));
-        if(preview.getLayoutParams().height!=available){preview.getLayoutParams().height=available;preview.requestLayout();}
     }
     private void saveName(){
         String value=CharacterName.normalized(name.getText().toString());
@@ -195,32 +182,46 @@ final class CharacterCreation extends FrameLayout {
 edit(java/'MainActivity.java',[
 ('    private TitleLoading gameLoading;','    private TitleLoading gameLoading;\n    private CharacterCreation characterCreation;'),
 ('        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);','        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);\n        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);'),
-('                if(capture)SceneBands.verifyAligned(titleReference,sky);','                if(capture)SceneBands.verifyAligned(titleReference,sky);\n                android.graphics.Bitmap hero=android.graphics.BitmapFactory.decodeResource(res,R.drawable.hero_title,opts);\n                if(hero==null)throw new IllegalStateException("Missing provisional hero preview");'),
-('                    gameLoading.finishGameGate(this::returnFromGameLoading);','                    gameLoading.finishGameGate(()->openCharacterCreation(sky,hero));'),
-('    @Override public void onBackPressed(){if(gameLoading!=null)returnFromGameLoading();else super.onBackPressed();}', '''    private void openCharacterCreation(android.graphics.Bitmap sky,android.graphics.Bitmap hero){
+('                    gameLoading.finishGameGate(this::returnFromGameLoading);','                    gameLoading.finishGameGate(this::openCharacterCreation);'),
+('    @Override public void onBackPressed(){if(gameLoading!=null)returnFromGameLoading();else super.onBackPressed();}', '''    private void openCharacterCreation(){
         if(gameLoading==null||destroyed)return;
         try{
-            CharacterCreation next=new CharacterCreation(this,titleAssets,sky,hero,interaction,this::feedback,this::returnFromCharacterCreation);
+            CharacterCreation next=new CharacterCreation(this,titleAssets,interaction,this::feedback,this::returnFromCharacterCreation);
             gameGeneration++;if(gameWorker!=null)gameWorker.interrupt();gameWorker=null;
             gameLoading.setGameActive(false);gameLoading=null;characterCreation=next;
-            root.scene.setActive(false);setContentView(next);next.requestApplyInsets();
-            android.util.Log.i("GembladeCharacter","opened");
+            root.showCharacterCreation(next);setContentView(root);root.requestApplyInsets();root.scene.setActive(foreground);
+            android.util.Log.i("GembladeCharacter","opened shared_title_scene=true");
         }catch(RuntimeException|OutOfMemoryError e){
             android.util.Log.e("GembladeCharacter","open failed",e);
             if(gameLoading!=null)gameLoading.fail(this::beginGameLoading);
-            else{characterCreation=null;setContentView(root);root.requestApplyInsets();root.scene.setActive(foreground);}
+            else{root.clearCharacterCreation();characterCreation=null;setContentView(root);root.requestApplyInsets();root.scene.setActive(foreground);}
         }
     }
     private void returnFromCharacterCreation(){
         if(characterCreation==null)return;
-        characterCreation.hideKeyboard();characterCreation=null;
-        setContentView(root);root.requestApplyInsets();root.scene.setActive(foreground);
+        characterCreation.hideKeyboard();root.clearCharacterCreation();characterCreation=null;
+        root.requestApplyInsets();root.scene.setActive(foreground);
         android.util.Log.i("GembladeGameLoad","returned_to_title");
     }
     @Override public void onBackPressed(){if(characterCreation!=null)returnFromCharacterCreation();else if(gameLoading!=null)returnFromGameLoading();else super.onBackPressed();}'''),
 ('รุ่นพัฒนาหน้าเริ่มเกม — ยังไม่เปิดระบบต่อสู้หรือหน้าถัดไป','รุ่นพัฒนาหน้าสร้างตัวละคร — ยังไม่เปิดหน้าหลักหรือระบบต่อสู้'),
-('root.scene.setActive(gameLoading==null);','root.scene.setActive(gameLoading==null&&characterCreation==null);'),
 ('gameLoading=null;if(audio!=null){audio.release();audio=null;}root=null;','gameLoading=null;characterCreation=null;if(audio!=null){audio.release();audio=null;}root=null;')
+])
+edit(java/'TitleRoot.java',[
+('    final TextView version;','    final TextView version;\\n    private CharacterCreation characterCreation;'),
+('    @Override protected void onMeasure(int ws,int hs)', '''    void showCharacterCreation(CharacterCreation view){
+        if(characterCreation!=null)clearCharacterCreation();
+        characterCreation=view;
+        start.setVisibility(View.GONE);settings.setVisibility(View.GONE);info.setVisibility(View.GONE);
+        addView(view);requestLayout();view.requestApplyInsets();
+    }
+    void clearCharacterCreation(){
+        if(characterCreation!=null){removeView(characterCreation);characterCreation=null;}
+        start.setVisibility(View.VISIBLE);settings.setVisibility(View.VISIBLE);info.setVisibility(View.VISIBLE);requestLayout();
+    }
+    @Override protected void onMeasure(int ws,int hs)'''),
+('        settings.setSecondaryWidth(sharedWidth);info.setSecondaryWidth(sharedWidth);','        settings.setSecondaryWidth(sharedWidth);info.setSecondaryWidth(sharedWidth);\\n        if(characterCreation!=null)characterCreation.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY));'),
+('place(version,TitleLayout.VERSION);}','place(version,TitleLayout.VERSION);if(characterCreation!=null)characterCreation.layout(0,0,right-left,bottom-top);}')
 ])
 edit(java/'TitleLoading.java',[('หน้าถัดไปยังไม่เปิดใช้งาน','พร้อมสร้างตัวละคร')])
 with (root/'tools/check-layout.sh').open('a',encoding='utf-8') as f:
@@ -231,6 +232,9 @@ edit(root/'tools/emulator_check.py',[
 ("n.get('text')=='หน้าถัดไปยังไม่เปิดใช้งาน'","n.get('text')=='พร้อมสร้างตัวละคร'"),
 ("    find_id('start_game');shot('05-title-return')",'''    find_text('สร้างตัวละคร','character-heading')
     shot('05-character-creation-empty')
+    tree=ui('character-overlay')
+    assert not any(n.get('resource-id') in (PKG+':id/start_game',PKG+':id/settings',PKG+':id/game_info') for n in tree.iter('node')),'Title menu still visible under name overlay'
+    assert b'opened shared_title_scene=true' in adb('logcat','-d','-s','GembladeCharacter:I','*:S'),'Shared TitleScene not confirmed'
     tap(find_text('ยืนยัน','character-empty-confirm'))
     find_text('ชื่อไม่ถูกต้อง','character-invalid')
     tap(find_text('สุ่ม','character-random'))
@@ -254,8 +258,8 @@ edit(root/'tools/emulator_check.py',[
     character_log=adb('logcat','-d','-s','GembladeHaptic:I','*:S')
     for control in (b'character_random',b'character_confirm',b'character_back'):
         assert b'control='+control+b' enabled=true' in character_log,control
-    (OUT/'CHARACTER_CREATION_RESULT.txt').write_text('PASS: Game Loading enters actual native character name screen; empty name rejected; random valid name confirmed and persisted; restored after process restart; back and Haptic routing tested. Home remains locked. Preview assets provisional.\\n',encoding='utf-8')''')
+    (OUT/'CHARACTER_CREATION_RESULT.txt').write_text('PASS: Game Loading enters actual native character name screen; empty name rejected; random valid name confirmed and persisted; restored after process restart; back and Haptic routing tested. Home remains locked. Same live TitleScene reused; name-only overlay.\\n',encoding='utf-8')''')
 ])
 after={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in assets.rglob('*') if p.is_file()}
 assert before==after,'Existing resource changed'
-print('BUILD58_CHARACTER_PATCH PASS: prior resources unchanged; name creation integrated; customization and Home pending')
+print('BUILD58_CHARACTER_PATCH PASS: prior resources unchanged; name-only overlay on the unchanged live title scene; Home pending')
