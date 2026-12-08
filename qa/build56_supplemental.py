@@ -129,7 +129,8 @@ def return_after_confirmation(tag):
             assert b'fidelity71 painted_scene=true restored_stage=true cleaned_hero=true landmarks_preserved=true' in art,'Missing Build 71 painted layers'
             assert b'fidelity72 curved_banner=true contour_refined=true style_cache=true clipped_scene=true' in art,'Missing Build 72 integration'
             assert b'fidelity73 uniform_sky=true luminous_stage=true crystal_light=true' in art,'Missing Build 73 integration'
-            assert b'fidelity74 standalone_hero=true hero=482x498 blink=90x44 boot_anchor=486 stage=64,698,800,865' in art,'Missing verified new hero integration'
+            assert b'fidelity74 standalone_hero=true hero=482x498 blink=90x44 boot_anchor=486 stage=72,705,792,852' in art,'Missing verified new hero integration'
+            assert b'fidelity75 panel=814x631 crystal=389x146 native=true enlarged_hero=true stage=72,705,792,852' in art,'Missing Build 75 verified native artwork'
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
@@ -204,7 +205,8 @@ def return_after_confirmation(tag):
                                                    'build71':{0:31,1:21,2:22}[tier],
                                                    'build72':{0:30,1:22,2:24}[tier],
                                                    'build73':{0:25,1:17,2:17}[tier],
-                                                   'build74':data['median'][4]}
+                                                   'build74':{0:30,1:21,2:23}[tier],
+                                                   'build75':data['median'][4]}
                 data['atlas']={'tier':tier,'cell':[aw,ah],'bytes':allocated,'full_bytes':389*172*32*4,'button_width':button_width}
                 data['process_memory_before']=mem_before
                 data['process_memory_after']=memory_snapshot(tag+'-after-fx')
