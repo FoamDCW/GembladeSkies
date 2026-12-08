@@ -107,6 +107,7 @@ def return_after_confirmation(tag):
             assert bounds,'No separate static layer or measured hero geometry'
             aw,ah,top,bottom=bounds[-1]
             assert int(aw)==w and int(ah)==h and 319<=float(top)<float(bottom)<=840,('Unsafe hero bounds',bounds[-1])
+            assert b'fidelity64 dedicated_controls=9 native=true stage=65,704,799,851' in art,'Missing Build 64 native control integration'
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
