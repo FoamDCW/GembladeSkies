@@ -142,6 +142,11 @@ def return_after_confirmation(tag):
             assert b'fidelity75 panel=814x631 crystal=389x146 native=true enlarged_hero=true stage=72,705,792,852' in art,'Missing Build 75 verified native artwork'
             assert b'fidelity77 heading_material=true secondary_material=true stage=62,705,802,852 logo_original=true' in art,'Missing Build 77 control artwork'
             assert b'fidelity78 curved_gold=true hero_height_limit=460 crystal_specular=true' in art,'Missing Build 78 art'
+            assert b'fidelity82 stage_light=true boot_reflection=true bounded_ambient=true beginner_unchanged=true' in art,'Missing Build 82 reflection integration'
+            dirty=re.findall(rb'ambient82 width=(\d+) height=(\d+) dirty_bottom=(\d+)',art)
+            assert dirty,'Missing ambient redraw bounds'
+            dw,dh,db=map(int,dirty[-1])
+            assert (dw,dh)==(w,h) and db==(dh*860+1535)//1536 and 0<db<dh,('Unexpected ambient dirty rectangle',dirty[-1])
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
@@ -221,7 +226,9 @@ def return_after_confirmation(tag):
                                                    'build75':{0:29,1:21,2:23}[tier],
                                                    'build76':{0:30,1:26,2:27}[tier],
                                                    'build77':{0:29,1:22,2:24}[tier],
-                                                   'build78':data['median'][4]}
+                                                   'build78':{0:31,1:21,2:23}[tier],
+                                                   'build81':{0:31,1:21,2:23}[tier],
+                                                   'build82':data['median'][4]}
                 data['atlas']={'tier':tier,'cell':[aw,ah],'bytes':allocated,'full_bytes':389*172*32*4,'button_width':button_width}
                 data['process_memory_before']=mem_before
                 data['process_memory_after']=memory_snapshot(tag+'-after-fx')
@@ -429,7 +436,7 @@ def main():
             records=re.findall(rb'retired scene_bytes=(\d+) atlas_bytes=(\d+) references=0',log('GembladeCharacterMemory'))
             assert records,tag+' retirement evidence missing'
             scene_bytes,atlas_bytes=map(int,records[-1])
-            assert scene_bytes>0 and atlas_bytes==5816320,('Unexpected retired character allocation',scene_bytes,atlas_bytes)
+            assert scene_bytes>=6564400+482*64*4 and atlas_bytes==5816320,('Unexpected retired character allocation',scene_bytes,atlas_bytes)
             time.sleep(2)
             idle=memory_snapshot(tag+'-title-idle')
             assert idle['pid']==baseline['pid'] and process_id()==pid,tag+' changed process'
