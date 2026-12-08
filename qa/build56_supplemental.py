@@ -108,6 +108,7 @@ def return_after_confirmation(tag):
             aw,ah,top,bottom=bounds[-1]
             assert int(aw)==w and int(ah)==h and 319<=float(top)<float(bottom)<=840,('Unsafe hero bounds',bounds[-1])
             assert b'fidelity64 dedicated_controls=9 native=true stage=65,704,799,851' in art,'Missing Build 64 native control integration'
+            assert b'fidelity65 material_bevels=true text_fit=true' in art,'Missing Build 65 materials integration'
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
@@ -136,7 +137,32 @@ def return_after_confirmation(tag):
             timing=re.findall(rb'timing first_frame_ms=(\d+) max_gap_ms=(\d+) frames=(\d+)',after)
             assert timing and int(timing[-1][2])==frames,'Missing animation timing data'
             assert b'home_locked=true' in after,'Home gate not preserved'
+            assert b'atlas_ready cells=32 cell=389x172 native_button=true' in after,'Missing independent FX atlas'
+            atlas=re.findall(rb'atlas_result distinct=(\d+) cells=32',after)
+            assert atlas and (0<int(atlas[-1])<=min(32,frames) if motion else int(atlas[-1])==0),'Atlas frame evidence invalid'
             save(tag+'-character-start-effect.txt',after)
+            if motion:
+                # Three repetitions with the same persisted name and viewport.
+                # Report variation, rather than asserting a speedup from one run.
+                for attempt in range(2):
+                    prev=log('GembladeCharacterStart')
+                    completed=prev.count(b'completed cancelled=false')
+                    tap(text('เริ่มเล่น',tag+'-benchmark-'+str(attempt)))
+                    poll(lambda:log('GembladeCharacterStart').count(b'completed cancelled=false')>completed,'Repeat FX did not complete',8)
+                    text('บันทึกตัวละครแล้ว',tag+'-benchmark-saved-'+str(attempt))
+                benchmark=log('GembladeCharacterStart')
+                rows=re.findall(rb'completed cancelled=false frames=(\d+) elapsed_ms=(\d+)',benchmark)[-3:]
+                gaps=re.findall(rb'timing first_frame_ms=(\d+) max_gap_ms=(\d+) frames=(\d+)',benchmark)[-3:]
+                cells=re.findall(rb'atlas_result distinct=(\d+) cells=32',benchmark)[-3:]
+                assert len(rows)==len(gaps)==len(cells)==3
+                assert all(int(f)>0 and int(ms)>=750 for f,ms in rows)
+                assert all(0<int(c)<=min(32,int(row[0])) for c,row in zip(cells,rows))
+                from statistics import median
+                data={'runs':[(int(f),int(ms),int(first),int(gap),int(c)) for (f,ms),(first,gap,_),c in zip(rows,gaps,cells)],'columns':['draws','elapsed_ms','first_frame_ms','max_gap_ms','distinct_atlas_cells']}
+                data['median']=[median(x) for x in zip(*data['runs'])]
+                import json
+                save(tag+'-fx-benchmark.json',json.dumps(data,indent=2).encode())
+                save(tag+'-fx-benchmark-log.txt',benchmark)
         back=text('กลับ',tag+'-character-back')
         shot(tag+'-character')
         tap(back)
