@@ -124,6 +124,7 @@ def return_after_confirmation(tag):
             assert b'fidelity66 stage=72,711,792,853 adaptive_atlas=true' in art,'Missing Build 66 stage integration'
             assert b'fidelity67 relief=true contact_shadow=true enhanced_gold=true' in art,'Missing Build 67 material integration'
             assert b'fidelity68 stage_crest=true localized_armor=true explicit_retirement=true' in art,'Missing Build 68 lifecycle/art integration'
+            assert b'fidelity69 stage_glints=true material_relief=true lifecycle_preserved=true' in art,'Missing Build 69 integration'
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
@@ -152,6 +153,7 @@ def return_after_confirmation(tag):
             else: assert frames==0,('Motion disabled but frames drawn',frames)
             timing=re.findall(rb'timing first_frame_ms=(\d+) max_gap_ms=(\d+) frames=(\d+)',after)
             assert timing and int(timing[-1][2])==frames,'Missing animation timing data'
+            assert b'scheduler=vsync_guarded duration_ms=780' in after,'Missing guarded vsync scheduler'
             assert b'home_locked=true' in after,'Home gate not preserved'
             ready=re.findall(rb'atlas_ready cells=32 cell=(\d+)x(\d+) native_button=true bytes=(\d+) tier=(\d+) width=(\d+)',after)
             assert ready,'Missing adaptive independent FX atlas'
@@ -331,6 +333,20 @@ def main():
                   ('game-return','tier-compact-640x1138','tier-full-1280x2276')]
         assert {item['atlas']['tier'] for item in evidence}=={0,1,2},'Not all adaptive tiers exercised'
         save('ATLAS_ALL_TIERS_RESULT.json',json.dumps(evidence,indent=2).encode())
+        # Observational comparison with previously recorded Build 67/68 medians.
+        # No unpaired emulator benchmark is treated as a device FPS certificate.
+        previous={0:[30,24],1:[22,16],2:[23,16]}
+        comparison=[]
+        for item in evidence:
+            tier=item['atlas']['tier']
+            distinct=item['median'][4]
+            comparison.append({'tier':tier,'build67_distinct':previous[tier][0],
+                               'build68_distinct':previous[tier][1],'build69_distinct':distinct,
+                               'change_vs_build68':distinct-previous[tier][1],
+                               'median_elapsed_ms':item['median'][1],
+                               'median_first_frame_ms':item['median'][2],
+                               'median_max_gap_ms':item['median'][3]})
+        save('FX_PACING_COMPARISON.json',json.dumps(comparison,indent=2).encode())
         shell('wm','size','1080x2400')
     # Same-process, same-viewport character re-entry soak. Capture actual PSS/RSS
     # from the title after each exit; do not force GC or claim PSS proves no leak.
@@ -346,7 +362,7 @@ def main():
         pid=process_id()
         baseline=memory_snapshot('soak-baseline')
         cycles=[]
-        for i in range(1,6):
+        for i in range(1,21):
             tag='soak-'+str(i)
             assert process_id()==pid,'Process changed before re-entry'
             shell('run-as',PKG,'rm','-f','files/capture_game_done')
@@ -378,6 +394,12 @@ def main():
             idle=memory_snapshot(tag+'-title-idle')
             assert idle['pid']==baseline['pid'] and process_id()==pid,tag+' changed process'
             cycles.append({'cycle':i,'back':'native' if i%2 else 'system','character':active,'title_after_exit':idle,'released_reference_bytes':{'scene':scene_bytes,'atlas':atlas_bytes}})
+            # Preserve partial evidence if a later cycle fails.
+            save('CHARACTER_REENTRY_MEMORY_PARTIAL.json',json.dumps({'baseline_title':baseline,'cycles':cycles},indent=2).encode())
+            if i in (5,10,15,20):
+                time.sleep(3)
+                cycles[-1]['checkpoint_title']=memory_snapshot(tag+'-checkpoint')
+                assert cycles[-1]['checkpoint_title']['pid']==baseline['pid']
         # Observe detached effects without counting unrelated active title rendering.
         before_blink=log('GembladeCharacterBlink')
         before_fx=log('GembladeCharacterStart')
@@ -386,7 +408,13 @@ def main():
         assert log('GembladeCharacterStart')==before_fx,'Character FX continued after retirement'
         settled=memory_snapshot('soak-settled')
         assert settled['pid']==baseline['pid']
+        assert len(cycles)==20,'Incomplete 20-cycle soak'
+        from statistics import median
+        early=[c['title_after_exit']['pss_kib'] for c in cycles[5:10]]
+        late=[c['title_after_exit']['pss_kib'] for c in cycles[15:20]]
         report={'viewport':'1080x2400','baseline_title':baseline,'cycles':cycles,'settled_title':settled,
+                'completed_cycles':len(cycles),'early_warm_median_pss_kib':median(early),
+                'late_warm_median_pss_kib':median(late),'late_minus_early_median_pss_kib':median(late)-median(early),
                 'post_warmup_pss_change_kib':cycles[-1]['title_after_exit']['pss_kib']-cycles[1]['title_after_exit']['pss_kib'],
                 'settled_pss_change_from_baseline_kib':settled['pss_kib']-baseline['pss_kib'],
                 'note':'Reference retirement and PID continuity checked; PSS/RSS observational, not proof of no leaks.'}
