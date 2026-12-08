@@ -138,7 +138,7 @@ def return_after_confirmation(tag):
             assert b'fidelity71 painted_scene=true restored_stage=true cleaned_hero=true landmarks_preserved=true' in art,'Missing Build 71 painted layers'
             assert b'fidelity72 curved_banner=true contour_refined=true style_cache=true clipped_scene=true' in art,'Missing Build 72 integration'
             assert b'fidelity73 uniform_sky=true luminous_stage=true crystal_light=true' in art,'Missing Build 73 integration'
-            assert b'fidelity79 starter_set=true standalone_hero=true hero=482x498 blink=90x44 boot_anchor=485 cape=right' in art,'Missing verified starter hero integration'
+            assert b'fidelity80 starter_reference=true user_art=true hero=482x498 blink=90x44 boot_anchor=489 cape=left' in art,'Missing verified starter hero integration'
             assert b'fidelity75 panel=814x631 crystal=389x146 native=true enlarged_hero=true stage=72,705,792,852' in art,'Missing Build 75 verified native artwork'
             assert b'fidelity77 heading_material=true secondary_material=true stage=62,705,802,852 logo_original=true' in art,'Missing Build 77 control artwork'
             assert b'fidelity78 curved_gold=true hero_height_limit=460 crystal_specular=true' in art,'Missing Build 78 art'
