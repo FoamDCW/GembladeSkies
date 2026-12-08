@@ -102,6 +102,12 @@ def return_after_confirmation(tag):
             w,h,viewport,lt,lb,pt,pb=map(int,fit[-1])
             assert h==viewport and 0<lt<lb<pt<pb<=h,('Unsafe viewport',fit[-1])
             save(tag+'-safe-layout.txt',log('GembladeCharacterLayout'))
+            art=log('GembladeCharacterArt')
+            bounds=re.findall(rb'fidelity63 width=(\d+) height=(\d+) hero_top=([\d.]+) hero_bottom=([\d.]+) static_layer=separate',art)
+            assert bounds,'No separate static layer or measured hero geometry'
+            aw,ah,top,bottom=bounds[-1]
+            assert int(aw)==w and int(ah)==h and 319<=float(top)<float(bottom)<=840,('Unsafe hero bounds',bounds[-1])
+            save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
             text('ยืนยัน',tag+'-character-confirm')
@@ -109,6 +115,7 @@ def return_after_confirmation(tag):
             motion=prefs().get('motion','true')=='true'
             if motion:
                 poll(lambda:b'rendered cycle=' in log('GembladeCharacterBlink'),'No rendered character blink',8)
+                poll(lambda:b'closed cycle=' in log('GembladeCharacterBlink'),'No fully closed eyelid frame',12)
                 save(tag+'-blink.txt',log('GembladeCharacterBlink'))
             else:
                 assert b'rendered cycle=' not in log('GembladeCharacterBlink'),'Blink rendered with Motion disabled'
@@ -125,6 +132,8 @@ def return_after_confirmation(tag):
             frames,elapsed=map(int,results[-1])
             if motion: assert frames>0 and elapsed>=750,('Animation did not render or finished early',frames,elapsed)
             else: assert frames==0,('Motion disabled but frames drawn',frames)
+            timing=re.findall(rb'timing first_frame_ms=(\d+) max_gap_ms=(\d+) frames=(\d+)',after)
+            assert timing and int(timing[-1][2])==frames,'Missing animation timing data'
             assert b'home_locked=true' in after,'Home gate not preserved'
             save(tag+'-character-start-effect.txt',after)
         back=text('กลับ',tag+'-character-back')

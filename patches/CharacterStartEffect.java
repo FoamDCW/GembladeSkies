@@ -12,7 +12,8 @@ final class CharacterStartEffect extends View {
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path rim=new Path(), blade=new Path(), facet=new Path();
     private final RectF guard=new RectF(37,61,63,68), grip=new RectF(46,68,54,91);
-    private long started;
+    private long started,lastFrame,firstFrameDelay,maxFrameGap;
+    private float buttonTop,buttonHeight,bevel,inset;
     private int frames;
     private boolean running;
     private Runnable completion;
@@ -28,7 +29,7 @@ final class CharacterStartEffect extends View {
 
     void play(boolean motion,Runnable done){
         if(running)return;
-        frames=0;started=SystemClock.uptimeMillis();completion=done;
+        frames=0;lastFrame=0;firstFrameDelay=0;maxFrameGap=0;started=SystemClock.uptimeMillis();completion=done;
         android.util.Log.i(TAG,"started motion="+motion);
         if(!motion){complete(false);return;}
         running=true;invalidate();postDelayed(finish,DURATION_MS);
@@ -40,10 +41,19 @@ final class CharacterStartEffect extends View {
         invalidate();
         if(done==null)return;
         android.util.Log.i(TAG,"completed cancelled="+cancelled+" frames="+frames+" elapsed_ms="+(SystemClock.uptimeMillis()-started));
+        android.util.Log.i(TAG,"timing first_frame_ms="+firstFrameDelay+" max_gap_ms="+maxFrameGap+" frames="+frames);
         done.run();
     }
     @Override protected void onDetachedFromWindow(){cancel();super.onDetachedFromWindow();}
 
+    @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){
+        super.onSizeChanged(w,h,oldw,oldh);
+        buttonTop=h*(26f/172f);buttonHeight=h-buttonTop;
+        inset=buttonHeight*.09f;bevel=buttonHeight*.23f;
+        rim.reset();rim.moveTo(bevel,buttonTop+inset);rim.lineTo(w-bevel,buttonTop+inset);
+        rim.lineTo(w-inset,buttonTop+buttonHeight*.5f);rim.lineTo(w-bevel,h-inset);
+        rim.lineTo(bevel,h-inset);rim.lineTo(inset,buttonTop+buttonHeight*.5f);rim.close();
+    }
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
         if(getWidth()==0||getHeight()==0)return;
@@ -51,25 +61,24 @@ final class CharacterStartEffect extends View {
         float t=running?Math.min(1f,(SystemClock.uptimeMillis()-started)/(float)DURATION_MS):0f;
         float envelope=running?(float)Math.sin(Math.PI*t):0f;
         if(running){
-            frames++;
-            // Fine gold bloom hugging the faceted button perimeter, never a full-screen flash.
-            float inset=h*.09f, bevel=h*.23f;
-            rim.reset();rim.moveTo(bevel,inset);rim.lineTo(w-bevel,inset);
-            rim.lineTo(w-inset,h*.5f);rim.lineTo(w-bevel,h-inset);
-            rim.lineTo(bevel,h-inset);rim.lineTo(inset,h*.5f);rim.close();
+            long now=SystemClock.uptimeMillis();
+            if(frames==0)firstFrameDelay=now-started;
+            else maxFrameGap=Math.max(maxFrameGap,now-lastFrame);
+            lastFrame=now;frames++;
+            // Rim geometry is cached on layout. Gold bloom stays inside the button.
             p.setStyle(Paint.Style.STROKE);p.setStrokeJoin(Paint.Join.ROUND);
             for(int i=3;i>=1;i--){
                 p.setColor(0xffffa72e);p.setAlpha((int)(envelope*(48+(3-i)*28)));
-                p.setStrokeWidth(h*(.025f+i*.028f));c.drawPath(rim,p);
+                p.setStrokeWidth(buttonHeight*(.025f+i*.028f));c.drawPath(rim,p);
             }
             p.setColor(0xffffe6a3);p.setAlpha((int)(235*envelope));
-            p.setStrokeWidth(h*.025f);c.drawPath(rim,p);
+            p.setStrokeWidth(buttonHeight*.025f);c.drawPath(rim,p);
             p.setStyle(Paint.Style.FILL);
             // Traveling highlights and restrained sparkles near the upper/lower edges.
             for(int i=0;i<6;i++){
                 float u=(t*1.15f+i/6f)%1f;
-                float x=bevel+(w-2*bevel)*u, y=i%2==0?inset:h-inset;
-                float radius=h*(.018f+.012f*envelope);
+                float x=bevel+(w-2*bevel)*u, y=i%2==0?buttonTop+inset:h-inset;
+                float radius=buttonHeight*(.018f+.012f*envelope);
                 p.setColor(0xffffd66b);p.setAlpha((int)(200*envelope));
                 c.drawCircle(x,y,radius,p);
             }
@@ -77,7 +86,7 @@ final class CharacterStartEffect extends View {
         p.setAlpha(255);p.setStyle(Paint.Style.FILL);
         // Both swords pivot independently, meet at the gold crest, then settle.
         float spread=running?(float)(Math.sin(Math.PI*t)*22f*Math.cos(t*Math.PI*1.35)):0f;
-        float size=h*.39f;
+        float size=buttonHeight*.48f;
         c.save();c.translate(w*.5f-size*.5f,h*.015f);c.scale(size/100f,size/100f);
         sword(c,-42f-spread,-1f,envelope);
         sword(c,42f+spread,1f,envelope);
