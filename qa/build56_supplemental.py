@@ -1,6 +1,7 @@
 """Supplemental UI QA for the exact Build 56 APK; no runtime source changes."""
 from pathlib import Path
-import re, subprocess, sys, time, xml.etree.ElementTree as ET
+import os, re, subprocess, sys, time, xml.etree.ElementTree as ET
+CHARACTER_ENABLED=os.environ.get('GEMBLADE_CHARACTER')=='1'
 
 PKG='com.gemblade.skies'
 OUT=Path('qa-evidence'); OUT.mkdir(exist_ok=True)
@@ -68,6 +69,16 @@ def toggle(label,tag,desired):
     n=text(label,tag+'-before')
     if n.get('checked')!=str(desired).lower():tap(n)
     assert text(label,tag+'-after').get('checked')==str(desired).lower(),label
+def return_after_confirmation(tag):
+    if CHARACTER_ENABLED:
+        text('สร้างตัวละคร',tag+'-character-heading')
+        node(tag+'-character-field',lambda n:n.get('class')=='android.widget.EditText' and n.get('content-desc')=='กรอกชื่อตัวละคร')
+        text('สุ่ม',tag+'-character-random')
+        text('ยืนยัน',tag+'-character-confirm')
+        back=text('กลับ',tag+'-character-back')
+        shot(tag+'-character')
+        tap(back)
+    byid('start_game',tag+'-title')
 def main():
     time.sleep(30)
     adb('install','-r',sys.argv[1]);shell('pm','clear',PKG)
@@ -149,7 +160,7 @@ def main():
     text('กำลังโหลดทรัพยากร...','game-before-home')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeGameFx'),'game animation')
     background_loading('GembladeGameFx',initial_extra,'กำลังโหลดทรัพยากร...','game')
-    acknowledge('game');tap(text('ตกลง','game-gate'));byid('start_game','game-return')
+    acknowledge('game');tap(text('ตกลง','game-gate'));return_after_confirmation('game-return')
     # Motion OFF: persisted; no loading or title motion scheduler logs on cold launch.
     open_settings('motion-off');toggle('เอฟเฟกต์เคลื่อนไหว','motion-off-toggle',False);close_settings('motion-off-save',True)
     assert prefs()['motion']=='false'
@@ -176,7 +187,7 @@ def main():
         game_off=log('GembladeGameFx')
         assert not any(marker in game_off for marker in (b'resumed phase_ms=',b'frame=1 phase_ms=',b'cadence_ms=')),size+' game motion with off preference'
         acknowledge('game');n=text('ตกลง',size+'-gate');shot(size+'-gate')
-        tap(n);byid('start_game',size+'-title-return')
+        tap(n);return_after_confirmation(size+'-title-return')
         for tag in ('GembladeResourceFx','GembladeRender','GembladeGameFx'):save(size+'-'+tag+'.txt',log(tag))
     # Retry both failure UIs, and return with Back (actual normal reload, no mock APK).
     cold('--ez','test_initial_retry','true','--ez','test_game_retry','true')
@@ -189,6 +200,8 @@ def main():
     save('retry-haptic.txt',log('GembladeHaptic'))
     events=adb('logcat','-b','events','-d');save('events.txt',events)
     assert not any(PKG.encode() in l and (b'am_anr' in l or b'am_crash' in l) for l in events.splitlines()),'game crash or ANR'
+    if CHARACTER_ENABLED:
+        (OUT/'CHARACTER_LAYOUT_RESULT.txt').write_text('PASS: name creation reachable, native name field and three controls visible, screenshots captured, Back returns to title at all three portrait sizes. Visual acceptance separate.\n')
     (OUT/'SUPPLEMENTAL_QA_RESULT.txt').write_text('PASS: exact Build 56 APK; additional four enabled and disabled haptic controls; cancel preserves settings; resource/title/game background-resume; motion-off all three at 3 sizes; settings/info/loading/gate screenshots at 3 sizes; both retry views and Back. Not physical haptic or display FPS certification.\n')
 try: main()
 finally:
