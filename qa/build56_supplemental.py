@@ -85,6 +85,18 @@ def toggle(label,tag,desired):
     n=text(label,tag+'-before')
     if n.get('checked')!=str(desired).lower():tap(n)
     assert text(label,tag+'-after').get('checked')==str(desired).lower(),label
+def memory_snapshot(tag):
+    import json
+    pid=process_id()
+    raw=shell('dumpsys','meminfo',PKG)
+    save(tag+'-meminfo.txt',raw)
+    pss=re.search(rb'TOTAL PSS:\s*(\d+)',raw) or re.search(rb'(?m)^\s*TOTAL\s+(\d+)\s+',raw)
+    rss=re.search(rb'TOTAL RSS:\s*(\d+)',raw)
+    assert pss and int(pss.group(1))>0,'No process PSS in dumpsys meminfo'
+    assert process_id()==pid,'Process restarted during memory sample'
+    data={'pid':pid.decode(),'pss_kib':int(pss.group(1)),'rss_kib':int(rss.group(1)) if rss else None}
+    save(tag+'-memory.json',json.dumps(data,indent=2).encode())
+    return data
 def return_after_confirmation(tag):
     if CHARACTER_ENABLED:
         text('สร้างตัวละคร',tag+'-character-heading')
@@ -110,6 +122,7 @@ def return_after_confirmation(tag):
             assert b'fidelity64 dedicated_controls=9 native=true stage=65,704,799,851' in art,'Missing Build 64 native control integration'
             assert b'fidelity65 material_bevels=true text_fit=true' in art,'Missing Build 65 materials integration'
             assert b'fidelity66 stage=72,711,792,853 adaptive_atlas=true' in art,'Missing Build 66 stage integration'
+            assert b'fidelity67 relief=true contact_shadow=true enhanced_gold=true' in art,'Missing Build 67 material integration'
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
@@ -122,6 +135,7 @@ def return_after_confirmation(tag):
                 save(tag+'-blink.txt',log('GembladeCharacterBlink'))
             else:
                 assert b'rendered cycle=' not in log('GembladeCharacterBlink'),'Blink rendered with Motion disabled'
+            mem_before=memory_snapshot(tag+'-before-fx')
             before=log('GembladeCharacterStart')
             tap(node(tag+'-effect-random',lambda n:n.get('content-desc')=='สุ่ม' and n.get('clickable')=='true'))
             tap(text('เริ่มเล่น',tag+'-effect-start'))
@@ -146,6 +160,9 @@ def return_after_confirmation(tag):
             assert tier==expected_tier and (aw,ah)==expected_sizes[tier],('Wrong atlas tier',ready[-1])
             assert allocated==aw*ah*32*4,('Unexpected decoded atlas bytes',allocated)
             assert allocated<=389*172*32*4
+            if tag.startswith('tier-compact-'):assert tier==0,('Expected compact runtime tier',ready[-1])
+            if tag.startswith('tier-full-'):assert tier==2,('Expected full runtime tier',ready[-1])
+            if tag=='game-return':assert tier==1,('Expected balanced runtime tier',ready[-1])
             save(tag+'-atlas-memory.txt',after)
             atlas=re.findall(rb'atlas_result distinct=(\d+) cells=32',after)
             assert atlas and (0<int(atlas[-1])<=min(32,frames) if motion else int(atlas[-1])==0),'Atlas frame evidence invalid'
@@ -170,6 +187,9 @@ def return_after_confirmation(tag):
                 data={'runs':[(int(f),int(ms),int(first),int(gap),int(c)) for (f,ms),(first,gap,_),c in zip(rows,gaps,cells)],'columns':['draws','elapsed_ms','first_frame_ms','max_gap_ms','distinct_atlas_cells']}
                 data['median']=[median(x) for x in zip(*data['runs'])]
                 data['atlas']={'tier':tier,'cell':[aw,ah],'bytes':allocated,'full_bytes':389*172*32*4,'button_width':button_width}
+                data['process_memory_before']=mem_before
+                data['process_memory_after']=memory_snapshot(tag+'-after-fx')
+                assert data['process_memory_before']['pid']==data['process_memory_after']['pid'],'Process changed during benchmark'
                 import json
                 save(tag+'-fx-benchmark.json',json.dumps(data,indent=2).encode())
                 save(tag+'-fx-benchmark-log.txt',benchmark)
@@ -287,6 +307,30 @@ def main():
         acknowledge('game');n=text('ตกลง',size+'-gate');shot(size+'-gate')
         tap(n);return_after_confirmation(size+'-title-return')
         for tag in ('GembladeResourceFx','GembladeRender','GembladeGameFx'):save(size+'-'+tag+'.txt',log(tag))
+    # Real Compact and Full atlas coverage with Motion ON, not a debug override.
+    # Existing three portrait screenshots and Motion OFF assertions stay intact.
+    if REFERENCE_ENABLED:
+        open_settings('tier-motion-restore')
+        toggle('เอฟเฟกต์เคลื่อนไหว','tier-motion-on',True)
+        close_settings('tier-motion-save',True)
+        assert prefs()['motion']=='true'
+        for tier_name,w,h in (('compact',640,1138),('full',1280,2276)):
+            tag='tier-'+tier_name+'-'+str(w)+'x'+str(h)
+            shell('wm','size',str(w)+'x'+str(h))
+            cold(*initial_extra)
+            poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),tag+' resource ready')
+            acknowledge('initial')
+            tap(byid('start_game',tag+'-start'))
+            poll(lambda:b'capture_ready step=2' in log('GembladeGameLoad'),tag+' game ready')
+            acknowledge('game')
+            tap(text('ตกลง',tag+'-gate'))
+            return_after_confirmation(tag)
+        import json
+        evidence=[json.loads((OUT/(tag+'-fx-benchmark.json')).read_text()) for tag in
+                  ('game-return','tier-compact-640x1138','tier-full-1280x2276')]
+        assert {item['atlas']['tier'] for item in evidence}=={0,1,2},'Not all adaptive tiers exercised'
+        save('ATLAS_ALL_TIERS_RESULT.json',json.dumps(evidence,indent=2).encode())
+        shell('wm','size','1080x2400')
     # Retry both failure UIs, and return with Back (actual normal reload, no mock APK).
     cold('--ez','test_initial_retry','true','--ez','test_game_retry','true')
     text('โหลดทรัพยากรไม่สำเร็จ','resource-retry-heading');shot('resource-retry')
