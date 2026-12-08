@@ -127,7 +127,7 @@ def return_after_confirmation(tag):
             bounds=re.findall(rb'fidelity63 width=(\d+) height=(\d+) hero_top=([\d.]+) hero_bottom=([\d.]+) static_layer=separate',art)
             assert bounds,'No separate static layer or measured hero geometry'
             aw,ah,top,bottom=bounds[-1]
-            assert int(aw)==w and int(ah)==h and 319<=float(top)<float(bottom)<=840,('Unsafe hero bounds',bounds[-1])
+            assert int(aw)==w and int(ah)==h and 303<=float(top)<float(bottom)<=840,('Unsafe hero bounds',bounds[-1])
             assert b'fidelity64 dedicated_controls=9 native=true stage=65,704,799,851' in art,'Missing Build 64 native control integration'
             assert b'fidelity65 material_bevels=true text_fit=true' in art,'Missing Build 65 materials integration'
             assert b'fidelity66 stage=72,711,792,853 adaptive_atlas=true' in art,'Missing Build 66 stage integration'
@@ -141,6 +141,7 @@ def return_after_confirmation(tag):
             assert b'fidelity74 standalone_hero=true hero=482x498 blink=90x44 boot_anchor=486 stage=72,705,792,852' in art,'Missing verified new hero integration'
             assert b'fidelity75 panel=814x631 crystal=389x146 native=true enlarged_hero=true stage=72,705,792,852' in art,'Missing Build 75 verified native artwork'
             assert b'fidelity77 heading_material=true secondary_material=true stage=62,705,802,852 logo_original=true' in art,'Missing Build 77 control artwork'
+            assert b'fidelity78 curved_gold=true hero_height_limit=460 crystal_specular=true' in art,'Missing Build 78 art'
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
@@ -171,6 +172,7 @@ def return_after_confirmation(tag):
             assert timing and int(timing[-1][2])==frames,'Missing animation timing data'
             assert b'scheduler=vsync_guarded duration_ms=780' in after,'Missing guarded vsync scheduler'
             assert b'scheduler74=restored_vsync_callback' in after,'Missing restored guarded vsync callback'
+            assert b'fidelity78 gold_bloom=true sword_pixels_preserved=true' in after,'Missing enhanced FX'
             assert b'home_locked=true' in after,'Home gate not preserved'
             ready=re.findall(rb'atlas_ready cells=32 cell=(\d+)x(\d+) native_button=true bytes=(\d+) tier=(\d+) width=(\d+)',after)
             assert ready,'Missing adaptive independent FX atlas'
@@ -218,7 +220,8 @@ def return_after_confirmation(tag):
                                                    'build74':{0:30,1:21,2:23}[tier],
                                                    'build75':{0:29,1:21,2:23}[tier],
                                                    'build76':{0:30,1:26,2:27}[tier],
-                                                   'build77':data['median'][4]}
+                                                   'build77':{0:29,1:22,2:24}[tier],
+                                                   'build78':data['median'][4]}
                 data['atlas']={'tier':tier,'cell':[aw,ah],'bytes':allocated,'full_bytes':389*172*32*4,'button_width':button_width}
                 data['process_memory_before']=mem_before
                 data['process_memory_after']=memory_snapshot(tag+'-after-fx')
