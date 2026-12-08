@@ -109,6 +109,7 @@ def return_after_confirmation(tag):
             assert int(aw)==w and int(ah)==h and 319<=float(top)<float(bottom)<=840,('Unsafe hero bounds',bounds[-1])
             assert b'fidelity64 dedicated_controls=9 native=true stage=65,704,799,851' in art,'Missing Build 64 native control integration'
             assert b'fidelity65 material_bevels=true text_fit=true' in art,'Missing Build 65 materials integration'
+            assert b'fidelity66 stage=72,711,792,853 adaptive_atlas=true' in art,'Missing Build 66 stage integration'
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
@@ -137,7 +138,15 @@ def return_after_confirmation(tag):
             timing=re.findall(rb'timing first_frame_ms=(\d+) max_gap_ms=(\d+) frames=(\d+)',after)
             assert timing and int(timing[-1][2])==frames,'Missing animation timing data'
             assert b'home_locked=true' in after,'Home gate not preserved'
-            assert b'atlas_ready cells=32 cell=389x172 native_button=true' in after,'Missing independent FX atlas'
+            ready=re.findall(rb'atlas_ready cells=32 cell=(\d+)x(\d+) native_button=true bytes=(\d+) tier=(\d+) width=(\d+)',after)
+            assert ready,'Missing adaptive independent FX atlas'
+            aw,ah,allocated,tier,button_width=map(int,ready[-1])
+            expected_tier=0 if button_width<=300 else 1 if button_width<=520 else 2
+            expected_sizes=[(240,106),(320,142),(389,172)]
+            assert tier==expected_tier and (aw,ah)==expected_sizes[tier],('Wrong atlas tier',ready[-1])
+            assert allocated==aw*ah*32*4,('Unexpected decoded atlas bytes',allocated)
+            assert allocated<=389*172*32*4
+            save(tag+'-atlas-memory.txt',after)
             atlas=re.findall(rb'atlas_result distinct=(\d+) cells=32',after)
             assert atlas and (0<int(atlas[-1])<=min(32,frames) if motion else int(atlas[-1])==0),'Atlas frame evidence invalid'
             save(tag+'-character-start-effect.txt',after)
@@ -160,6 +169,7 @@ def return_after_confirmation(tag):
                 from statistics import median
                 data={'runs':[(int(f),int(ms),int(first),int(gap),int(c)) for (f,ms),(first,gap,_),c in zip(rows,gaps,cells)],'columns':['draws','elapsed_ms','first_frame_ms','max_gap_ms','distinct_atlas_cells']}
                 data['median']=[median(x) for x in zip(*data['runs'])]
+                data['atlas']={'tier':tier,'cell':[aw,ah],'bytes':allocated,'full_bytes':389*172*32*4,'button_width':button_width}
                 import json
                 save(tag+'-fx-benchmark.json',json.dumps(data,indent=2).encode())
                 save(tag+'-fx-benchmark-log.txt',benchmark)
