@@ -140,6 +140,7 @@ def return_after_confirmation(tag):
             assert b'fidelity73 uniform_sky=true luminous_stage=true crystal_light=true' in art,'Missing Build 73 integration'
             assert b'fidelity74 standalone_hero=true hero=482x498 blink=90x44 boot_anchor=486 stage=72,705,792,852' in art,'Missing verified new hero integration'
             assert b'fidelity75 panel=814x631 crystal=389x146 native=true enlarged_hero=true stage=72,705,792,852' in art,'Missing Build 75 verified native artwork'
+            assert b'fidelity77 heading_material=true secondary_material=true stage=62,705,802,852 logo_original=true' in art,'Missing Build 77 control artwork'
             save(tag+'-hero-bounds.txt',art)
         else:
             text('สุ่ม',tag+'-character-random')
@@ -216,7 +217,8 @@ def return_after_confirmation(tag):
                                                    'build73':{0:25,1:17,2:17}[tier],
                                                    'build74':{0:30,1:21,2:23}[tier],
                                                    'build75':{0:29,1:21,2:23}[tier],
-                                                   'build76':data['median'][4]}
+                                                   'build76':{0:30,1:26,2:27}[tier],
+                                                   'build77':data['median'][4]}
                 data['atlas']={'tier':tier,'cell':[aw,ah],'bytes':allocated,'full_bytes':389*172*32*4,'button_width':button_width}
                 data['process_memory_before']=mem_before
                 data['process_memory_after']=memory_snapshot(tag+'-after-fx')

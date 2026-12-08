@@ -2,7 +2,7 @@ name: Build 56 supplemental QA - exact APK
 on:
   push:
     branches: [main]
-    paths: ['qa/build56_supplemental.py', '.github/workflows/qa-build56.yml']
+    paths: ['.github/workflows/qa-build56.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
+      # Historical QA must use the script proven against the pinned Build 56 APK.
       - uses: actions/checkout@v4
+        with:
+          ref: bed694bb14b7c0c8a66e2c60a3d89e609e0c006d
       - name: Download exact Build 56 APK from successful CI
         env:
           GH_TOKEN: ${{ github.token }}
@@ -21,6 +24,7 @@ jobs:
           gh api "/repos/${{ github.repository }}/actions/artifacts/16094739191/zip" > build56-apk.zip
           unzip -q build56-apk.zip -d apk
           echo 'f2265eec2f04981524ee8b65a80485bf6232b6a258ca9f703e985f28ae4cb782  apk/app-debug.apk' | sha256sum -c -
+          test "$(git hash-object qa/build56_supplemental.py)" = '4b16aa5b33020ef06f4de1d9766b8ccd19cd5262'
           python3 -m py_compile qa/build56_supplemental.py
       - uses: actions/setup-java@v4
         with:
