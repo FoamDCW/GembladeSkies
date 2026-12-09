@@ -314,6 +314,11 @@ def main():
     shell('run-as',PKG,'rm','-r','cache/starter97_qa')
     poll(lambda:b'PASS persisted_states=32 single_slot_pairs=80 re_equip=5 outside_mask_unchanged=true release_ready=false' in log('GembladeStarterAuditQA'),'Android persisted starter removal audit',120)
     save('STARTER_AUDIT_RUNTIME_RESULT.txt',log('GembladeStarterAuditQA'))
+    poll(lambda:b'PASS candidates=7 states=16 transitions=64 pixel_pairs=128 release_ready=false' in log('GembladeGloveSetsQA'),'Android independent relaxed glove replacements',120)
+    save('GLOVE_SETS_RUNTIME_RESULT.txt',log('GembladeGloveSetsQA'))
+    for s in ('bare','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
+        save('glove105-'+s+'.png',adb('exec-out','run-as',PKG,'cat','cache/glove105_qa/'+s+'.png'))
+    shell('run-as',PKG,'rm','-r','cache/glove105_qa')
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
