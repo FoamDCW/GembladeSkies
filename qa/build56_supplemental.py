@@ -302,6 +302,11 @@ def main():
     shell('run-as',PKG,'rm','-r','cache/material93_qa')
     poll(lambda:b'PASS logical_replacement=true legacy_overlay_rejected=true release_ready=false' in log('GembladeReplacementQA'),'Android strict replacement contract',60)
     save('REPLACEMENT_CONTRACT_RESULT.txt',log('GembladeReplacementQA'))
+    poll(lambda:b'PASS independent_base=true hand_poses=2 legacy_gate_closed=true' in log('GembladeNeutralDraftQA'),'Android neutral draft diagnostic',60)
+    save('NEUTRAL_DRAFT_RUNTIME_RESULT.txt',log('GembladeNeutralDraftQA'))
+    for pose in ('grip','relaxed'):
+        save('neutral96-'+pose+'.png',adb('exec-out','run-as',PKG,'cat','cache/neutral96_qa/'+pose+'.png'))
+    shell('run-as',PKG,'rm','-r','cache/neutral96_qa')
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
