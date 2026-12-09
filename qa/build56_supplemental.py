@@ -256,6 +256,7 @@ def main():
     initial_extra=('--ez','capture_loading','true','--ez','capture_game_loading','true')
     cold(*initial_extra,'--ez','test_class_runtime','true')
     poll(lambda:b'PASS fresh=true rename=true monotonic=true migration=true invalid_rejected=true active_classes=1' in log('GembladeClassQA'),'Android class profile self-test',60)
+    assert b'creation_profile PASS wrong_type=true incomplete=true invalid_level=true saved_identity=true' in log('GembladeClassQA')
     save('CLASS_RUNTIME_RESULT.txt',log('GembladeClassQA'))
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
