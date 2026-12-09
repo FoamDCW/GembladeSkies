@@ -11,3 +11,7 @@ Art acceptance requires all independent assets, user-approved visual evidence, r
 
 ## Build 102 clarification — paired cape layers
 A single selected cape owns two independent physical files: its back fabric and front scarf/fastener (`items/<id>_front.webp`). The plan draws the back before the neutral body and the front after the weapon and before hands; removing the cape removes both. No cape front embedded in armor. The production manifest now requires 57 images (previous 50 plus seven front cape layers); still 40 items across six slots, seven sets. This supersedes the original 50-path count above. The release gate remains closed pending complete premium independent art and real visual acceptance.
+
+
+## Build 110 supersession
+The approved direction is Hybrid Modular Rig V2; see docs/HYBRID_RIG_CONTRACT.md in the exported source. V1 remains historical diagnostics only, not a production implementation. Do not promote its overlay art or approval marker.

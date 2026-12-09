@@ -1,0 +1,12 @@
+# Hybrid Modular Rig V2 — Build 110 (approved direction)
+Authoritative NEW architecture, not final rendering. Retain Build 94–109 assets/tests as diagnostics only. No migration of the save schema or item IDs. Six slots, seven sets, 40 items; no accessories.
+## Replacement regions
+One whole head (including hair/helmet), one torso/upper limbs/trousers module, one lower-leg/foot pair, one hand/wrist pair (relaxed or grip). No neutral module drawn beneath its equipped counterpart. Unselected cape and weapon draw nothing. One cape item selects front and back together. Weapon attaches to R_GRIP; equipped/unequipped changes hand pose. 59 logical module variants; 196608 equipment selections. Module paths are reserved, not actual art. A variant may need several sprites/meshes, so 59 is NOT a final physical image count.
+## Shared rig
+23 provisional bind joints in 482x498 coordinate space. +x right, +y down, positive angle clockwise, angles radians. R/L refer to the hero, right hand on image left. FK transforms local rotations to world joints. Common root, neck, shoulder, elbow, wrist/grip, hip, knee, ankle and cape chain. Region anchor is a nominal reference, not the only bone influence. Future multi-bone modules must separate left/right limbs, torso/pelvis, forearm/hand, leg/foot and cape segments as needed. No image warping of an entire multi-joint module around one anchor.
+## Gates and roadmap
+1. Build110: logical planner + FK + pure Java exhaustive selection and slot-transition tests. No V2 renderer or art approved.
+2. Validate bind landmarks against original hero and create premium neutral anatomical modules. Define exact joint/socket local transforms, shared seams, bone weights and occlusion ownership. Check original Beginner appearance and proportions.
+3. Fit all equipped region variants and independent capes/weapons; preserve user-approved design. Head replacements retain character identity, no hair baked into inventory icon.
+4. Implement runtime compositor, skeletal attachments, IK (grip/contact), dynamic draw order, cape mesh and rigid armor segmentation. Decide engine after prototype and license review (no new dependency in Build110).
+5. Add idle/battle animation and Atlas/performance checks. Automated mixed-state and pose checks; visual QA for high-risk combinations and real-device tests. No rendering from old dressed Beginner fallback. Production release gate and Home locked until actual user-approved visual and runtime evidence. CI success on logical tests does not certify art.
