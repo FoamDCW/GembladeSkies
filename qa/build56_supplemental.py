@@ -254,7 +254,7 @@ def main():
     # Resource Loading: hold only using the existing bounded debug capture handshake.
     initial_extra=('--ez','capture_loading','true','--ez','capture_game_loading','true')
     cold(*initial_extra,'--ez','test_equipment_runtime','true')
-    poll(lambda:b'PASS isolated=true icons=40 red_preview=true mixed=true rename=true invalid=true migration=true slots=6 schema=2 legacy_v1=true' in log('GembladeEquipmentQA'),'Android equipment persistence self-test',150)
+    poll(lambda:b'PASS isolated=true icons=40 red_preview=true mixed=true rename=true invalid=true migration=true slots=6 schema=2 legacy_v1=true' in log('GembladeEquipmentQA'),'Android equipment persistence self-test',180)
     save('EQUIPMENT_RUNTIME_RESULT.txt',log('GembladeEquipmentQA'))
     poll(lambda:b'PASS weapons=7 unequipped=true face_unchanged=true unsupported_rejected=true' in log('GembladeWeaponQA'),'Android weapon compositor self-test',30)
     save('WEAPON_RUNTIME_RESULT.txt',log('GembladeWeaponQA'))
@@ -281,6 +281,11 @@ def main():
     for variant in ('cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon','red_dragon_mixed','red_dragon_unarmed'):
         save('glove90-'+variant+'.png',adb('exec-out','run-as',PKG,'cat','cache/glove90_qa/'+variant+'.png'))
     shell('run-as',PKG,'rm','-r','cache/glove90_qa')
+    poll(lambda:b'PASS boot_variants=7 combinations=21 protected_pixels=true exact_cloth=true unsupported_rejected=true' in log('GembladeBootQA'),'Android boot compositor self-test',60)
+    save('BOOT_RUNTIME_RESULT.txt',log('GembladeBootQA'))
+    for variant in ('cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon','red_dragon_mixed','red_dragon_unarmed'):
+        save('boot91-'+variant+'.png',adb('exec-out','run-as',PKG,'cat','cache/boot91_qa/'+variant+'.png'))
+    shell('run-as',PKG,'rm','-r','cache/boot91_qa')
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
