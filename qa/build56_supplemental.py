@@ -139,6 +139,7 @@ def return_after_confirmation(tag):
             assert b'fidelity72 curved_banner=true contour_refined=true style_cache=true clipped_scene=true' in art,'Missing Build 72 integration'
             assert b'fidelity73 uniform_sky=true luminous_stage=true crystal_light=true' in art,'Missing Build 73 integration'
             assert b'fidelity126 left_column_restore=true bounded_source_mask=true' in art,'Missing left column restoration'
+            assert b'fidelity132 beginner_idle_pose=true foot_anchored=true breath=true micro_lean=true original_sprite=true' in art,'Missing Beginner idle pose binding'
             assert b'fidelity125 narrow_castle_seam=true no_mirrored_detail=true lower_scene_unchanged=true' in art,'Missing castle seam correction'
             assert b'fidelity124 single_source_floor=true exposed_floor_no_blend=true upper_scene_unchanged=true' in art,'Missing clean foreground'
             assert b'fidelity122 stage_face_clip=true crest_occlusion=true glints_behind_hero=true' in art,'Missing stage depth correction'
@@ -186,6 +187,12 @@ def return_after_confirmation(tag):
                 durations=[int(n) for n in re.findall(rb'completed duration_ms=(\d+) timing=sampled',blink_log)]
                 assert durations and all(n>=140 for n in durations),'Blink closed interval too short'
                 save(tag+'-idle-blink.txt',blink_log)
+                poll(lambda:len(re.findall(rb'phase_ms=(\\d+) breath=([\\d.]+) width=([\\d.]+) lean_deg=(-?[\\d.]+) pivot_y=735',log('GembladeCharacterIdlePose')))>=3,'Beginner idle pose did not produce enough samples',10)
+                pose_log=log('GembladeCharacterIdlePose')
+                pose_rows=re.findall(rb'phase_ms=(\\d+) breath=([\\d.]+) width=([\\d.]+) lean_deg=(-?[\\d.]+) pivot_y=735',pose_log)
+                assert len({row[3] for row in pose_rows})>=3,'Beginner micro-lean did not change across frames'
+                assert all(.994<=float(row[1])<=1.006 and .998<=float(row[2])<=1.002 for row in pose_rows),'Idle pose escaped its bounded transform'
+                save(tag+'-idle-pose.txt',pose_log)
             else:
                 assert b'closed=true phase_ms=' not in log('GembladeCharacterBlink'),'Blink rendered with Motion disabled'
             mem_before=memory_snapshot(tag+'-before-fx')
