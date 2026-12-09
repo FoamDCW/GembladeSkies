@@ -138,6 +138,7 @@ def return_after_confirmation(tag):
             assert b'fidelity71 painted_scene=true restored_stage=true cleaned_hero=true landmarks_preserved=true' in art,'Missing Build 71 painted layers'
             assert b'fidelity72 curved_banner=true contour_refined=true style_cache=true clipped_scene=true' in art,'Missing Build 72 integration'
             assert b'fidelity73 uniform_sky=true luminous_stage=true crystal_light=true' in art,'Missing Build 73 integration'
+            assert b'fidelity121 sky_cleanup=true bounded_clouds=true protected_architecture=true' in art,'Missing bounded cloud motion'
             assert b'fidelity120 waterfall_clip=true castle_detail=true floor_unchanged=true' in art,'Missing aligned waterfall'
             assert b'fidelity119 foreground_tiles=true upper_scene_unchanged=true static_cache=true' in art,'Missing refined foreground'
             assert b'fidelity118 raised_stage=true rune_inlays=true floor_light=true foot_anchor=735' in art,'Missing raised rune platform'
