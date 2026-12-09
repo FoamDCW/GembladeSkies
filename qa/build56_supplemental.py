@@ -138,7 +138,7 @@ def return_after_confirmation(tag):
             assert b'fidelity71 painted_scene=true restored_stage=true cleaned_hero=true landmarks_preserved=true' in art,'Missing Build 71 painted layers'
             assert b'fidelity72 curved_banner=true contour_refined=true style_cache=true clipped_scene=true' in art,'Missing Build 72 integration'
             assert b'fidelity73 uniform_sky=true luminous_stage=true crystal_light=true' in art,'Missing Build 73 integration'
-            assert b'fidelity114 beginner_cloth=true direct_bitmap=true hero=482x498 mesh=false blink_overlay=false external_fx=true' in art,'Missing verified Tier 01 Beginner Cloth hero integration'
+            assert b'fidelity115 beginner_cloth=true direct_bitmap=true hero=482x498 mesh=false timed_blink=true anchored_idle=true external_fx=true' in art,'Missing verified Tier 01 Beginner Cloth hero integration'
             assert b'fidelity75 panel=814x631 crystal=389x146 native=true enlarged_hero=true stage=72,705,792,852' in art,'Missing Build 75 verified native artwork'
             assert b'fidelity77 heading_material=true secondary_material=true stage=62,705,802,852 logo_original=true' in art,'Missing Build 77 control artwork'
             assert b'fidelity78 curved_gold=true hero_height_limit=460 crystal_specular=true' in art,'Missing Build 78 art'
@@ -156,11 +156,17 @@ def return_after_confirmation(tag):
             if motion:
                 before_ambient=log('GembladeCharacterFx').count(b'frame phase_ms=')
                 poll(lambda:log('GembladeCharacterFx').count(b'frame phase_ms=')>before_ambient,'No advancing external scene effects',8)
-                assert b'direct_hero_fx active=true stage_runes=true cloud=true reflection=true' in log('GembladeCharacterArt')
+                assert b'direct_hero_fx active=true stage_runes=true cloud=true reflection=true anchored_idle=true' in log('GembladeCharacterArt')
                 save(tag+'-ambient-fx.txt',log('GembladeCharacterFx'))
             else:
                 assert b'frame phase_ms=' not in log('GembladeCharacterFx'),'Ambient effects advanced with Motion disabled'
-            assert b'rendered cycle=' not in log('GembladeCharacterBlink'),'Obsolete eyelid overlay rendered'
+            if motion:
+                closed_before=log('GembladeCharacterBlink').count(b'closed=true phase_ms=')
+                poll(lambda:log('GembladeCharacterBlink').count(b'closed=true phase_ms=')>closed_before,'No new timed blink',12)
+                poll(lambda:log('GembladeCharacterBlink').rfind(b'closed=false phase_ms=')>log('GembladeCharacterBlink').rfind(b'closed=true phase_ms='),'Eyes did not reopen',8)
+                save(tag+'-idle-blink.txt',log('GembladeCharacterBlink'))
+            else:
+                assert b'closed=true phase_ms=' not in log('GembladeCharacterBlink'),'Blink rendered with Motion disabled'
             mem_before=memory_snapshot(tag+'-before-fx')
             before=log('GembladeCharacterStart')
             tap(node(tag+'-effect-random',lambda n:n.get('content-desc')=='สุ่ม' and n.get('clickable')=='true'))
