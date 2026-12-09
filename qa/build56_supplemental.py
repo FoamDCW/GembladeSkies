@@ -109,7 +109,21 @@ def return_after_confirmation(tag):
     assert_auto_entry(tag)
     if CHARACTER_ENABLED:
         text('สร้างตัวละคร',tag+'-character-heading')
-        node(tag+'-character-field',lambda n:n.get('class')=='android.widget.EditText' and n.get('content-desc')=='กรอกชื่อตัวละคร')
+        first_field=node(tag+'-character-field',lambda n:n.get('class')=='android.widget.EditText' and n.get('content-desc')=='กรอกชื่อตัวละคร')
+        if REFERENCE_ENABLED:
+            # Capture the true first-run state before any generated or saved name is entered.
+            assert first_field.get('text','')=='','First-run name field was not empty'
+            assert first_field.get('enabled')=='true','First-run name field is disabled'
+            first_play=text('เริ่มเล่น',tag+'-character-confirm')
+            assert first_play.get('enabled')=='true','First-run start control is disabled'
+            assert not any(n.get('text')=='บันทึกตัวละครแล้ว' for n in ui(tag+'-first-run-status')),'Fresh profile showed saved status'
+            assert shell('run-as',PKG,'sh','-c','test ! -f shared_prefs/character_profile.xml')==b'','Fresh install already has a character profile'
+            shot(tag+'-character-first-run')
+            starts_before=log('GembladeCharacterStart').count(b'started motion=')
+            tap(first_play)
+            assert log('GembladeCharacterStart').count(b'started motion=')==starts_before,'Empty first-run name triggered start effect'
+            assert shell('run-as',PKG,'sh','-c','test ! -f shared_prefs/character_profile.xml')==b'','Empty name created a character profile'
+            save(tag+'-first-run-result.txt',b'PASS: pristine empty state; no saved badge, profile file, or start effect before valid save.\\n')
         if REFERENCE_ENABLED:
             node(tag+'-character-random',lambda n:n.get('content-desc')=='สุ่ม' and n.get('clickable')=='true')
             text('เริ่มเล่น',tag+'-character-confirm')
