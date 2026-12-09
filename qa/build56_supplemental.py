@@ -300,6 +300,8 @@ def main():
             name=mode+'-'+variant+'.png'
             save('material93-'+name,adb('exec-out','run-as',PKG,'cat','cache/material93_qa/'+name))
     shell('run-as',PKG,'rm','-r','cache/material93_qa')
+    poll(lambda:b'PASS logical_replacement=true legacy_overlay_rejected=true release_ready=false' in log('GembladeReplacementQA'),'Android strict replacement contract',60)
+    save('REPLACEMENT_CONTRACT_RESULT.txt',log('GembladeReplacementQA'))
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
