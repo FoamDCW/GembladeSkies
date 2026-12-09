@@ -187,9 +187,9 @@ def return_after_confirmation(tag):
                 durations=[int(n) for n in re.findall(rb'completed duration_ms=(\d+) timing=sampled',blink_log)]
                 assert durations and all(n>=140 for n in durations),'Blink closed interval too short'
                 save(tag+'-idle-blink.txt',blink_log)
-                poll(lambda:len(re.findall(rb'phase_ms=(\\d+) breath=([\\d.]+) width=([\\d.]+) lean_deg=(-?[\\d.]+) pivot_y=735',log('GembladeCharacterIdlePose')))>=3,'Beginner idle pose did not produce enough samples',10)
+                poll(lambda:len(re.findall(rb'phase_ms=(\d+) breath=([\d.]+) width=([\d.]+) lean_deg=(-?[\d.]+) pivot_y=735',log('GembladeCharacterIdlePose')))>=3,'Beginner idle pose did not produce enough samples',10)
                 pose_log=log('GembladeCharacterIdlePose')
-                pose_rows=re.findall(rb'phase_ms=(\\d+) breath=([\\d.]+) width=([\\d.]+) lean_deg=(-?[\\d.]+) pivot_y=735',pose_log)
+                pose_rows=re.findall(rb'phase_ms=(\d+) breath=([\d.]+) width=([\d.]+) lean_deg=(-?[\d.]+) pivot_y=735',pose_log)
                 assert len({row[3] for row in pose_rows})>=3,'Beginner micro-lean did not change across frames'
                 assert all(.994<=float(row[1])<=1.006 and .998<=float(row[2])<=1.002 for row in pose_rows),'Idle pose escaped its bounded transform'
                 save(tag+'-idle-pose.txt',pose_log)
