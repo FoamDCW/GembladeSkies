@@ -336,6 +336,11 @@ def main():
     for s in ('bare','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
         save('boot108-'+s+'.png',adb('exec-out','run-as',PKG,'cat','cache/boot108_qa/'+s+'.png'))
     shell('run-as',PKG,'rm','-r','cache/boot108_qa')
+    poll(lambda:b'PASS candidates=5 states=12 headgear_pairs=72 release_ready=false' in log('GembladeHeadgearSetsQA'),'Android independent headgear matrix',120)
+    save('HEADGEAR_SETS_RUNTIME_RESULT.txt',log('GembladeHeadgearSetsQA'))
+    for s in ('bare','iron','mithril','dragon','crystal_knight','red_dragon'):
+        save('headgear109-'+s+'.png',adb('exec-out','run-as',PKG,'cat','cache/headgear109_qa/'+s+'.png'))
+    shell('run-as',PKG,'rm','-r','cache/headgear109_qa')
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
