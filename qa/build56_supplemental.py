@@ -138,6 +138,7 @@ def return_after_confirmation(tag):
             assert b'fidelity71 painted_scene=true restored_stage=true cleaned_hero=true landmarks_preserved=true' in art,'Missing Build 71 painted layers'
             assert b'fidelity72 curved_banner=true contour_refined=true style_cache=true clipped_scene=true' in art,'Missing Build 72 integration'
             assert b'fidelity73 uniform_sky=true luminous_stage=true crystal_light=true' in art,'Missing Build 73 integration'
+            assert b'fidelity118 raised_stage=true rune_inlays=true floor_light=true foot_anchor=735' in art,'Missing raised rune platform'
             assert b'fidelity117 panel_material=true heading_divider=true rule_art=true native_bounds_unchanged=true' in art,'Missing revised name panel'
             assert b'fidelity116 metal_bevels=true native_text=true rules_inset=true original_hero=true' in art,'Missing polished native frames'
             assert b'fidelity115 beginner_cloth=true direct_bitmap=true hero=482x498 mesh=false timed_blink=true anchored_idle=true external_fx=true' in art,'Missing verified Tier 01 Beginner Cloth hero integration'
