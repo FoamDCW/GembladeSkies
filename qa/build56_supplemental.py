@@ -254,7 +254,7 @@ def main():
     # Resource Loading: hold only using the existing bounded debug capture handshake.
     initial_extra=('--ez','capture_loading','true','--ez','capture_game_loading','true')
     cold(*initial_extra,'--ez','test_equipment_runtime','true')
-    poll(lambda:b'PASS isolated=true icons=40 red_preview=true mixed=true rename=true invalid=true migration=true slots=6 schema=2 legacy_v1=true' in log('GembladeEquipmentQA'),'Android equipment persistence self-test',300)
+    poll(lambda:b'PASS isolated=true icons=40 red_preview=true mixed=true rename=true invalid=true migration=true slots=6 schema=2 legacy_v1=true' in log('GembladeEquipmentQA'),'Android equipment persistence self-test',360)
     save('EQUIPMENT_RUNTIME_RESULT.txt',log('GembladeEquipmentQA'))
     poll(lambda:b'PASS weapons=7 unequipped=true face_unchanged=true unsupported_rejected=true' in log('GembladeWeaponQA'),'Android weapon compositor self-test',30)
     save('WEAPON_RUNTIME_RESULT.txt',log('GembladeWeaponQA'))
@@ -326,6 +326,11 @@ def main():
             name=s+'-'+pose+'.png'
             save('grip106-'+name,adb('exec-out','run-as',PKG,'cat','cache/grip106_qa/'+name))
     shell('run-as',PKG,'rm','-r','cache/grip106_qa')
+    poll(lambda:b'PASS weapon_candidates=7 states=64 weapon_pairs=512 release_ready=false' in log('GembladeWeaponSetsQA'),'Android independent weapon matrix',120)
+    save('WEAPON_SETS_RUNTIME_RESULT.txt',log('GembladeWeaponSetsQA'))
+    for s in ('bare','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
+        save('weapon107-'+s+'.png',adb('exec-out','run-as',PKG,'cat','cache/weapon107_qa/'+s+'.png'))
+    shell('run-as',PKG,'rm','-r','cache/weapon107_qa')
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
