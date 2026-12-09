@@ -319,6 +319,13 @@ def main():
     for s in ('bare','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
         save('glove105-'+s+'.png',adb('exec-out','run-as',PKG,'cat','cache/glove105_qa/'+s+'.png'))
     shell('run-as',PKG,'rm','-r','cache/glove105_qa')
+    poll(lambda:b'PASS states=16 glove_pairs=128 pose_pairs=8 release_ready=false' in log('GembladeGripSetsQA'),'Android gripping glove replacement candidates',120)
+    save('GRIP_SETS_RUNTIME_RESULT.txt',log('GembladeGripSetsQA'))
+    for s in ('bare','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
+        for pose in ('grip','relaxed'):
+            name=s+'-'+pose+'.png'
+            save('grip106-'+name,adb('exec-out','run-as',PKG,'cat','cache/grip106_qa/'+name))
+    shell('run-as',PKG,'rm','-r','cache/grip106_qa')
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
