@@ -167,8 +167,9 @@ def return_after_confirmation(tag):
             text('บันทึกตัวละครแล้ว',tag+'-effect-saved')
             raw=adb('exec-out','run-as',PKG,'cat','shared_prefs/character_profile.xml')
             profile={n.get('name'):n.text for n in ET.fromstring(raw)}
-            assert profile.get('equipment_v1')=='2|cloth_armor,cloth_boots,cloth_cape,cloth_gloves,cloth_weapon|cloth_weapon,cloth_armor,-,cloth_cape,cloth_gloves,cloth_boots','Starter equipment missing or unexpected item granted'
-            save(tag+'-equipment-profile.xml',raw)
+            levels=[n.get('value') for n in ET.fromstring(raw) if n.get('name')=='class_level']
+            assert levels==['1'] and 'equipment_v1' not in profile,'Beginner class profile not initialized or obsolete data retained'
+            save(tag+'-class-profile.xml',raw)
             after=log('GembladeCharacterStart')
             assert after.count(b'started motion=')==before.count(b'started motion=')+1,'Missing or duplicate start effect'
             assert (b'started motion='+str(motion).lower().encode()) in after,'Motion preference ignored'
@@ -253,94 +254,9 @@ def main():
     shell('wm','size','1080x2400')
     # Resource Loading: hold only using the existing bounded debug capture handshake.
     initial_extra=('--ez','capture_loading','true','--ez','capture_game_loading','true')
-    cold(*initial_extra,'--ez','test_equipment_runtime','true')
-    poll(lambda:b'PASS isolated=true icons=40 red_preview=true mixed=true rename=true invalid=true migration=true slots=6 schema=2 legacy_v1=true' in log('GembladeEquipmentQA'),'Android equipment persistence self-test',360)
-    save('EQUIPMENT_RUNTIME_RESULT.txt',log('GembladeEquipmentQA'))
-    poll(lambda:b'PASS weapons=7 unequipped=true face_unchanged=true unsupported_rejected=true' in log('GembladeWeaponQA'),'Android weapon compositor self-test',30)
-    save('WEAPON_RUNTIME_RESULT.txt',log('GembladeWeaponQA'))
-    for variant in ('none','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
-        save('weapon85-'+variant+'.png',adb('exec-out','run-as',PKG,'cat','cache/weapon85_qa/'+variant+'.png'))
-    shell('run-as',PKG,'rm','-r','cache/weapon85_qa')
-    poll(lambda:b'PASS headgear=5 combinations=40 unchanged_below_y111=true no_headgear_exact=true unsupported_rejected=true' in log('GembladeHeadgearQA'),'Android headgear compositor self-test',45)
-    save('HEADGEAR_RUNTIME_RESULT.txt',log('GembladeHeadgearQA'))
-    for variant in ('iron','mithril','crystal_knight','dragon','red_dragon','red_dragon_mixed','none'):
-        save('headgear87-'+variant+'.png',adb('exec-out','run-as',PKG,'cat','cache/headgear87_qa/'+variant+'.png'))
-    shell('run-as',PKG,'rm','-r','cache/headgear87_qa')
-    poll(lambda:b'PASS armor_variants=7 combinations=14 protected_pixels=true exact_cloth=true unsupported_rejected=true' in log('GembladeArmorQA'),'Android armor compositor self-test',60)
-    save('ARMOR_RUNTIME_RESULT.txt',log('GembladeArmorQA'))
-    for variant in ('cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon','red_dragon_mixed'):
-        save('armor88-'+variant+'.png',adb('exec-out','run-as',PKG,'cat','cache/armor88_qa/'+variant+'.png'))
-    shell('run-as',PKG,'rm','-r','cache/armor88_qa')
-    poll(lambda:b'PASS cape_variants=7 combinations=16 protected_pixels=true exact_cloth=true sway_pose=true unsupported_rejected=true' in log('GembladeCapeQA'),'Android cape compositor self-test',60)
-    save('CAPE_RUNTIME_RESULT.txt',log('GembladeCapeQA'))
-    for variant in ('cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon','red_dragon_mixed','red_dragon_sway','none'):
-        save('cape89-'+variant+'.png',adb('exec-out','run-as',PKG,'cat','cache/cape89_qa/'+variant+'.png'))
-    shell('run-as',PKG,'rm','-r','cache/cape89_qa')
-    poll(lambda:b'PASS glove_variants=7 combinations=21 protected_pixels=true grip_unchanged=true exact_cloth=true unsupported_rejected=true' in log('GembladeGloveQA'),'Android glove compositor self-test',60)
-    save('GLOVE_RUNTIME_RESULT.txt',log('GembladeGloveQA'))
-    for variant in ('cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon','red_dragon_mixed','red_dragon_unarmed'):
-        save('glove90-'+variant+'.png',adb('exec-out','run-as',PKG,'cat','cache/glove90_qa/'+variant+'.png'))
-    shell('run-as',PKG,'rm','-r','cache/glove90_qa')
-    poll(lambda:b'PASS boot_variants=7 combinations=21 protected_pixels=true exact_cloth=true unsupported_rejected=true' in log('GembladeBootQA'),'Android boot compositor self-test',60)
-    save('BOOT_RUNTIME_RESULT.txt',log('GembladeBootQA'))
-    for variant in ('cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon','red_dragon_mixed','red_dragon_unarmed'):
-        save('boot91-'+variant+'.png',adb('exec-out','run-as',PKG,'cat','cache/boot91_qa/'+variant+'.png'))
-    shell('run-as',PKG,'rm','-r','cache/boot91_qa')
-    poll(lambda:b'PASS full_sets=7 mixed_sets=7 items=40 exact_cloth=true state_unchanged=true' in log('GembladeOutfitQA'),'Android full outfit self-test',60)
-    save('OUTFIT_RUNTIME_RESULT.txt',log('GembladeOutfitQA'))
-    for variant in ('cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
-        for mode in ('full','mixed'):
-            name=mode+'-'+variant+'.png'
-            save('outfit92-'+name,adb('exec-out','run-as',PKG,'cat','cache/outfit92_qa/'+name))
-    shell('run-as',PKG,'rm','-r','cache/outfit92_qa')
-    poll(lambda:b'PASS full_sets=7 mixed_sets=7 protected_pixels=true alpha_unchanged=true exact_cloth=true' in log('GembladeMaterialQA'),'Android material refinement self-test',60)
-    save('MATERIAL_RUNTIME_RESULT.txt',log('GembladeMaterialQA'))
-    for variant in ('cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
-        for mode in ('full','mixed'):
-            name=mode+'-'+variant+'.png'
-            save('material93-'+name,adb('exec-out','run-as',PKG,'cat','cache/material93_qa/'+name))
-    shell('run-as',PKG,'rm','-r','cache/material93_qa')
-    poll(lambda:b'PASS logical_replacement=true legacy_overlay_rejected=true release_ready=false' in log('GembladeReplacementQA'),'Android strict replacement contract',60)
-    save('REPLACEMENT_CONTRACT_RESULT.txt',log('GembladeReplacementQA'))
-    poll(lambda:b'PASS independent_base=true hand_poses=2 legacy_gate_closed=true' in log('GembladeNeutralDraftQA'),'Android neutral draft diagnostic',60)
-    save('NEUTRAL_DRAFT_RUNTIME_RESULT.txt',log('GembladeNeutralDraftQA'))
-    for pose in ('grip','relaxed'):
-        save('neutral96-'+pose+'.png',adb('exec-out','run-as',PKG,'cat','cache/neutral96_qa/'+pose+'.png'))
-    shell('run-as',PKG,'rm','-r','cache/neutral96_qa')
-    poll(lambda:b'PASS subsets=32 history_independent=true no_legacy_fallback=true release_ready=false' in log('GembladeStarterDraftQA'),'Android starter removal draft',60)
-    save('STARTER_DRAFT_RUNTIME_RESULT.txt',log('GembladeStarterDraftQA'))
-    for n in ('full','empty','remove-weapon','remove-armor','remove-cape','remove-gloves','remove-boots'):
-        save('starter97-'+n+'.png',adb('exec-out','run-as',PKG,'cat','cache/starter97_qa/'+n+'.png'))
-    shell('run-as',PKG,'rm','-r','cache/starter97_qa')
-    poll(lambda:b'PASS persisted_states=32 single_slot_pairs=80 re_equip=5 outside_mask_unchanged=true release_ready=false' in log('GembladeStarterAuditQA'),'Android persisted starter removal audit',120)
-    save('STARTER_AUDIT_RUNTIME_RESULT.txt',log('GembladeStarterAuditQA'))
-    poll(lambda:b'PASS candidates=7 states=16 transitions=64 pixel_pairs=128 release_ready=false' in log('GembladeGloveSetsQA'),'Android independent relaxed glove replacements',120)
-    save('GLOVE_SETS_RUNTIME_RESULT.txt',log('GembladeGloveSetsQA'))
-    for s in ('bare','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
-        save('glove105-'+s+'.png',adb('exec-out','run-as',PKG,'cat','cache/glove105_qa/'+s+'.png'))
-    shell('run-as',PKG,'rm','-r','cache/glove105_qa')
-    poll(lambda:b'PASS states=16 glove_pairs=128 pose_pairs=8 release_ready=false' in log('GembladeGripSetsQA'),'Android gripping glove replacement candidates',120)
-    save('GRIP_SETS_RUNTIME_RESULT.txt',log('GembladeGripSetsQA'))
-    for s in ('bare','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
-        for pose in ('grip','relaxed'):
-            name=s+'-'+pose+'.png'
-            save('grip106-'+name,adb('exec-out','run-as',PKG,'cat','cache/grip106_qa/'+name))
-    shell('run-as',PKG,'rm','-r','cache/grip106_qa')
-    poll(lambda:b'PASS weapon_candidates=7 states=64 weapon_pairs=512 release_ready=false' in log('GembladeWeaponSetsQA'),'Android independent weapon matrix',120)
-    save('WEAPON_SETS_RUNTIME_RESULT.txt',log('GembladeWeaponSetsQA'))
-    for s in ('bare','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
-        save('weapon107-'+s+'.png',adb('exec-out','run-as',PKG,'cat','cache/weapon107_qa/'+s+'.png'))
-    shell('run-as',PKG,'rm','-r','cache/weapon107_qa')
-    poll(lambda:b'PASS candidates=7 states=16 boot_pairs=128 exposed_lower_leg=0 release_ready=false' in log('GembladeBootSetsQA'),'Android independent boot matrix',120)
-    save('BOOT_SETS_RUNTIME_RESULT.txt',log('GembladeBootSetsQA'))
-    for s in ('bare','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
-        save('boot108-'+s+'.png',adb('exec-out','run-as',PKG,'cat','cache/boot108_qa/'+s+'.png'))
-    shell('run-as',PKG,'rm','-r','cache/boot108_qa')
-    poll(lambda:b'PASS candidates=5 states=12 headgear_pairs=72 release_ready=false' in log('GembladeHeadgearSetsQA'),'Android independent headgear matrix',120)
-    save('HEADGEAR_SETS_RUNTIME_RESULT.txt',log('GembladeHeadgearSetsQA'))
-    for s in ('bare','iron','mithril','dragon','crystal_knight','red_dragon'):
-        save('headgear109-'+s+'.png',adb('exec-out','run-as',PKG,'cat','cache/headgear109_qa/'+s+'.png'))
-    shell('run-as',PKG,'rm','-r','cache/headgear109_qa')
+    cold(*initial_extra,'--ez','test_class_runtime','true')
+    poll(lambda:b'PASS fresh=true rename=true monotonic=true migration=true invalid_rejected=true active_classes=1' in log('GembladeClassQA'),'Android class profile self-test',60)
+    save('CLASS_RUNTIME_RESULT.txt',log('GembladeClassQA'))
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
@@ -519,8 +435,8 @@ def main():
             poll(lambda:log('GembladeCharacterStart').count(b'completed cancelled=false')>completed,tag+' FX completion',10)
             text('บันทึกตัวละครแล้ว',tag+'-saved')
             ep=adb('exec-out','run-as',PKG,'cat','shared_prefs/character_profile.xml')
-            equipment=next(n.text for n in ET.fromstring(ep) if n.get('name')=='equipment_v1')
-            assert equipment=='2|cloth_armor,cloth_boots,cloth_cape,cloth_gloves,cloth_weapon|cloth_weapon,cloth_armor,-,cloth_cape,cloth_gloves,cloth_boots','Starter equipment changed on re-entry'
+            fields={n.get('name'):n.get('value',n.text) for n in ET.fromstring(ep)}
+            assert fields.get('class_level')=='1' and 'equipment_v1' not in fields,'Beginner class profile changed on re-entry'
             if i%2:
                 tap(text('กลับ',tag+'-back'))
             else:
