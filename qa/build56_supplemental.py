@@ -331,6 +331,11 @@ def main():
     for s in ('bare','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
         save('weapon107-'+s+'.png',adb('exec-out','run-as',PKG,'cat','cache/weapon107_qa/'+s+'.png'))
     shell('run-as',PKG,'rm','-r','cache/weapon107_qa')
+    poll(lambda:b'PASS candidates=7 states=16 boot_pairs=128 exposed_lower_leg=0 release_ready=false' in log('GembladeBootSetsQA'),'Android independent boot matrix',120)
+    save('BOOT_SETS_RUNTIME_RESULT.txt',log('GembladeBootSetsQA'))
+    for s in ('bare','cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
+        save('boot108-'+s+'.png',adb('exec-out','run-as',PKG,'cat','cache/boot108_qa/'+s+'.png'))
+    shell('run-as',PKG,'rm','-r','cache/boot108_qa')
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
