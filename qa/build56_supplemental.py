@@ -286,6 +286,13 @@ def main():
     for variant in ('cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon','red_dragon_mixed','red_dragon_unarmed'):
         save('boot91-'+variant+'.png',adb('exec-out','run-as',PKG,'cat','cache/boot91_qa/'+variant+'.png'))
     shell('run-as',PKG,'rm','-r','cache/boot91_qa')
+    poll(lambda:b'PASS full_sets=7 mixed_sets=7 items=40 exact_cloth=true state_unchanged=true' in log('GembladeOutfitQA'),'Android full outfit self-test',60)
+    save('OUTFIT_RUNTIME_RESULT.txt',log('GembladeOutfitQA'))
+    for variant in ('cloth','leather','iron','mithril','dragon','crystal_knight','red_dragon'):
+        for mode in ('full','mixed'):
+            name=mode+'-'+variant+'.png'
+            save('outfit92-'+name,adb('exec-out','run-as',PKG,'cat','cache/outfit92_qa/'+name))
+    shell('run-as',PKG,'rm','-r','cache/outfit92_qa')
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')
