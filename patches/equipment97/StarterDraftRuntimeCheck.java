@@ -25,11 +25,7 @@ final class StarterDraftRuntimeCheck {
         boolean done=false;
         try{
             Canvas canvas=new Canvas(out);
-            boolean cape=state.equipped(EquipmentCatalog.Slot.CAPE)!=null;
             for(EquipmentReplacementPlan.Layer layer:new EquipmentReplacementPlan(state).layers()){
-                if(layer.slot==EquipmentCatalog.Slot.GLOVES||layer.path.endsWith("hands_grip.webp")||layer.path.endsWith("hands_relaxed.webp")){
-                    if(cape)draw(c,canvas,"items/cloth_cape_front.webp");
-                }
                 String relative=layer.path.substring(EquipmentReplacementPlan.ROOT.length());
                 draw(c,canvas,relative);
             }

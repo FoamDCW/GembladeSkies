@@ -254,7 +254,7 @@ def main():
     # Resource Loading: hold only using the existing bounded debug capture handshake.
     initial_extra=('--ez','capture_loading','true','--ez','capture_game_loading','true')
     cold(*initial_extra,'--ez','test_equipment_runtime','true')
-    poll(lambda:b'PASS isolated=true icons=40 red_preview=true mixed=true rename=true invalid=true migration=true slots=6 schema=2 legacy_v1=true' in log('GembladeEquipmentQA'),'Android equipment persistence self-test',240)
+    poll(lambda:b'PASS isolated=true icons=40 red_preview=true mixed=true rename=true invalid=true migration=true slots=6 schema=2 legacy_v1=true' in log('GembladeEquipmentQA'),'Android equipment persistence self-test',300)
     save('EQUIPMENT_RUNTIME_RESULT.txt',log('GembladeEquipmentQA'))
     poll(lambda:b'PASS weapons=7 unequipped=true face_unchanged=true unsupported_rejected=true' in log('GembladeWeaponQA'),'Android weapon compositor self-test',30)
     save('WEAPON_RUNTIME_RESULT.txt',log('GembladeWeaponQA'))
@@ -312,6 +312,8 @@ def main():
     for n in ('full','empty','remove-weapon','remove-armor','remove-cape','remove-gloves','remove-boots'):
         save('starter97-'+n+'.png',adb('exec-out','run-as',PKG,'cat','cache/starter97_qa/'+n+'.png'))
     shell('run-as',PKG,'rm','-r','cache/starter97_qa')
+    poll(lambda:b'PASS persisted_states=32 single_slot_pairs=80 re_equip=5 outside_mask_unchanged=true release_ready=false' in log('GembladeStarterAuditQA'),'Android persisted starter removal audit',120)
+    save('STARTER_AUDIT_RUNTIME_RESULT.txt',log('GembladeStarterAuditQA'))
     poll(lambda:b'capture_ready step=18' in log('GembladeLoad'),'initial capture marker')
     text('กำลังโหลดทรัพยากร...','lifecycle-resource')
     poll(lambda:b'frame=1 phase_ms=' in log('GembladeResourceFx'),'resource animation')

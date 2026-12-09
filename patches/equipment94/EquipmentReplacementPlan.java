@@ -23,6 +23,7 @@ public final class EquipmentReplacementPlan {
         add(list,state,EquipmentCatalog.Slot.BOOTS,"");
         add(list,state,EquipmentCatalog.Slot.HEADGEAR,"");
         add(list,state,EquipmentCatalog.Slot.WEAPON,"");
+        add(list,state,EquipmentCatalog.Slot.CAPE,"_front");
         String pose=armed?"_grip":"_relaxed";
         if(state.equipped(EquipmentCatalog.Slot.GLOVES)==null)
             list.add(new Layer(null,null,ROOT+"hands"+pose+".webp"));
@@ -42,7 +43,10 @@ public final class EquipmentReplacementPlan {
         for(EquipmentCatalog.Item item:EquipmentCatalog.items()){
             String prefix=ROOT+"items/"+item.id;
             if(item.slot==EquipmentCatalog.Slot.GLOVES){paths.add(prefix+"_grip.webp");paths.add(prefix+"_relaxed.webp");}
-            else paths.add(prefix+".webp");
+            else {
+                paths.add(prefix+".webp");
+                if(item.slot==EquipmentCatalog.Slot.CAPE)paths.add(prefix+"_front.webp");
+            }
         }
         return Collections.unmodifiableSet(paths);
     }
@@ -53,15 +57,19 @@ public final class EquipmentReplacementPlan {
     private static void verify(EquipmentCatalog.State s){
         EquipmentReplacementPlan p=new EquipmentReplacementPlan(s);
         EnumSet<EquipmentCatalog.Slot> seen=EnumSet.noneOf(EquipmentCatalog.Slot.class);
-        int bases=0,bareHands=0;
+        int bases=0,bareHands=0,capeFront=0;
         for(Layer layer:p.layers){
             check(layer.path.startsWith(ROOT),"legacy fallback");
             check(requiredImages().contains(layer.path),"unregistered asset");
             if(layer.slot==null){if(layer.path.equals(BASE))bases++;else bareHands++;continue;}
-            check(seen.add(layer.slot),"duplicate slot");
             check(layer.itemId.equals(s.equipped(layer.slot)),"wrong item");
+            if(layer.slot==EquipmentCatalog.Slot.CAPE&&layer.path.endsWith("_front.webp")){
+                check(seen.contains(EquipmentCatalog.Slot.CAPE),"front without back");capeFront++;continue;
+            }
+            check(seen.add(layer.slot),"duplicate item slot");
         }
         check(bases==1,"neutral base");
+        check(capeFront==(s.equipped(EquipmentCatalog.Slot.CAPE)==null?0:1),"cape paired layers");
         check(bareHands==(s.equipped(EquipmentCatalog.Slot.GLOVES)==null?1:0),"bare hand selection");
         for(EquipmentCatalog.Slot slot:EquipmentCatalog.Slot.values())
             check(seen.contains(slot)==(s.equipped(slot)!=null),"empty slot fallback "+slot);
@@ -100,7 +108,7 @@ public final class EquipmentReplacementPlan {
         for(EquipmentCatalog.Slot slot:EquipmentCatalog.Slot.values())empty=empty.unequip(slot);
         verify(empty);check(new EquipmentReplacementPlan(empty).layers.size()==2,"empty outfit");
         verify(set(empty,EquipmentCatalog.SetType.CLOTH));
-        check(transitions==356&&sets==49&&requiredImages().size()==50,"coverage");
-        System.out.println("Equipment replacement contract PASS slot_transitions=356 full_set_transitions=49 empty=true required_images=50");
+        check(transitions==356&&sets==49&&requiredImages().size()==57,"coverage");
+        System.out.println("Equipment replacement contract PASS slot_transitions=356 full_set_transitions=49 empty=true required_images=57");
     }
 }
