@@ -168,6 +168,7 @@ def return_after_confirmation(tag):
                 poll(lambda:log('GembladeCharacterFx').count(b'frame phase_ms=')>before_ambient,'No advancing external scene effects',8)
                 assert b'direct_hero_fx active=true stage_runes=true cloud=true reflection=true anchored_idle=true' in log('GembladeCharacterArt')
                 save(tag+'-ambient-fx.txt',log('GembladeCharacterFx'))
+                poll(lambda:re.search(rb'scheduler=vsync callbacks=[1-9]\d*',log('GembladeCreationPacing')),'No active vsync callback evidence',20)
                 pacing=log('GembladeCreationPacing')
                 rows=re.findall(rb'adaptive=true target_ms=(\d+) draw_ms=([\d.]+) observed_interval_ms=([\d.]+) samples=(\d+)',pacing)
                 assert rows and all(int(row[0]) in (16,33,50,67) for row in rows),'Missing adaptive character cadence'
