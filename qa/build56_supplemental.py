@@ -178,9 +178,14 @@ def return_after_confirmation(tag):
                 assert b'adaptive=true target_ms=' not in log('GembladeCreationPacing'),'Adaptive cadence ran with Motion disabled'
             if motion:
                 closed_before=log('GembladeCharacterBlink').count(b'closed=true phase_ms=')
+                completed_before=log('GembladeCharacterBlink').count(b'timing=sampled')
                 poll(lambda:log('GembladeCharacterBlink').count(b'closed=true phase_ms=')>closed_before,'No new timed blink',12)
                 poll(lambda:log('GembladeCharacterBlink').rfind(b'closed=false phase_ms=')>log('GembladeCharacterBlink').rfind(b'closed=true phase_ms='),'Eyes did not reopen',8)
-                save(tag+'-idle-blink.txt',log('GembladeCharacterBlink'))
+                poll(lambda:log('GembladeCharacterBlink').count(b'timing=sampled')>completed_before,'No completed sampled blink',15)
+                blink_log=log('GembladeCharacterBlink')
+                durations=[int(n) for n in re.findall(rb'completed duration_ms=(\d+) timing=sampled',blink_log)]
+                assert durations and all(n>=140 for n in durations),'Blink closed interval too short'
+                save(tag+'-idle-blink.txt',blink_log)
             else:
                 assert b'closed=true phase_ms=' not in log('GembladeCharacterBlink'),'Blink rendered with Motion disabled'
             mem_before=memory_snapshot(tag+'-before-fx')
