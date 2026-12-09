@@ -168,8 +168,13 @@ def return_after_confirmation(tag):
                 poll(lambda:log('GembladeCharacterFx').count(b'frame phase_ms=')>before_ambient,'No advancing external scene effects',8)
                 assert b'direct_hero_fx active=true stage_runes=true cloud=true reflection=true anchored_idle=true' in log('GembladeCharacterArt')
                 save(tag+'-ambient-fx.txt',log('GembladeCharacterFx'))
+                pacing=log('GembladeCreationPacing')
+                rows=re.findall(rb'adaptive=true target_ms=(\d+) draw_ms=([\d.]+) observed_interval_ms=([\d.]+) samples=(\d+)',pacing)
+                assert rows and all(int(row[0]) in (16,33,50,67) for row in rows),'Missing adaptive character cadence'
+                save(tag+'-creation-pacing.txt',pacing)
             else:
                 assert b'frame phase_ms=' not in log('GembladeCharacterFx'),'Ambient effects advanced with Motion disabled'
+                assert b'adaptive=true target_ms=' not in log('GembladeCreationPacing'),'Adaptive cadence ran with Motion disabled'
             if motion:
                 closed_before=log('GembladeCharacterBlink').count(b'closed=true phase_ms=')
                 poll(lambda:log('GembladeCharacterBlink').count(b'closed=true phase_ms=')>closed_before,'No new timed blink',12)
@@ -478,9 +483,11 @@ def main():
                 assert cycles[-1]['checkpoint_title']['pid']==baseline['pid']
         # Observe detached effects without counting unrelated active title rendering.
         before_ambient=log('GembladeCharacterFx')
+        before_pacing=log('GembladeCreationPacing')
         before_fx=log('GembladeCharacterStart')
         time.sleep(8)
         assert log('GembladeCharacterFx')==before_ambient,'Character ambient effects continued after retirement'
+        assert log('GembladeCreationPacing')==before_pacing,'Character pacing continued after retirement'
         assert log('GembladeCharacterStart')==before_fx,'Character FX continued after retirement'
         settled=memory_snapshot('soak-settled')
         assert settled['pid']==baseline['pid']
