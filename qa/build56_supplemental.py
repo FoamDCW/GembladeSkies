@@ -138,7 +138,7 @@ def return_after_confirmation(tag):
             assert b'fidelity71 painted_scene=true restored_stage=true cleaned_hero=true landmarks_preserved=true' in art,'Missing Build 71 painted layers'
             assert b'fidelity72 curved_banner=true contour_refined=true style_cache=true clipped_scene=true' in art,'Missing Build 72 integration'
             assert b'fidelity73 uniform_sky=true luminous_stage=true crystal_light=true' in art,'Missing Build 73 integration'
-            assert b'fidelity81 beginner_cloth=true tier=1 user_art=true hero=482x498 blink=90x44 boot_anchor=488 cape=left' in art,'Missing verified Tier 01 Beginner Cloth hero integration'
+            assert b'fidelity114 beginner_cloth=true direct_bitmap=true hero=482x498 mesh=false blink_overlay=false external_fx=true' in art,'Missing verified Tier 01 Beginner Cloth hero integration'
             assert b'fidelity75 panel=814x631 crystal=389x146 native=true enlarged_hero=true stage=72,705,792,852' in art,'Missing Build 75 verified native artwork'
             assert b'fidelity77 heading_material=true secondary_material=true stage=62,705,802,852 logo_original=true' in art,'Missing Build 77 control artwork'
             assert b'fidelity78 curved_gold=true hero_height_limit=460 crystal_specular=true' in art,'Missing Build 78 art'
@@ -154,11 +154,13 @@ def return_after_confirmation(tag):
         if REFERENCE_ENABLED:
             motion=prefs().get('motion','true')=='true'
             if motion:
-                poll(lambda:b'rendered cycle=' in log('GembladeCharacterBlink'),'No rendered character blink',8)
-                poll(lambda:b'closed cycle=' in log('GembladeCharacterBlink'),'No fully closed eyelid frame',12)
-                save(tag+'-blink.txt',log('GembladeCharacterBlink'))
+                before_ambient=log('GembladeCharacterFx').count(b'frame phase_ms=')
+                poll(lambda:log('GembladeCharacterFx').count(b'frame phase_ms=')>before_ambient,'No advancing external scene effects',8)
+                assert b'direct_hero_fx active=true stage_runes=true cloud=true reflection=true' in log('GembladeCharacterArt')
+                save(tag+'-ambient-fx.txt',log('GembladeCharacterFx'))
             else:
-                assert b'rendered cycle=' not in log('GembladeCharacterBlink'),'Blink rendered with Motion disabled'
+                assert b'frame phase_ms=' not in log('GembladeCharacterFx'),'Ambient effects advanced with Motion disabled'
+            assert b'rendered cycle=' not in log('GembladeCharacterBlink'),'Obsolete eyelid overlay rendered'
             mem_before=memory_snapshot(tag+'-before-fx')
             before=log('GembladeCharacterStart')
             tap(node(tag+'-effect-random',lambda n:n.get('content-desc')=='สุ่ม' and n.get('clickable')=='true'))
@@ -182,7 +184,7 @@ def return_after_confirmation(tag):
             assert timing and int(timing[-1][2])==frames,'Missing animation timing data'
             assert b'scheduler=vsync_guarded duration_ms=780' in after,'Missing guarded vsync scheduler'
             assert b'scheduler74=restored_vsync_callback' in after,'Missing restored guarded vsync callback'
-            assert b'fidelity78 gold_bloom=true sword_pixels_preserved=true' in after,'Missing enhanced FX'
+            assert b'fidelity114 fitted_rim=true sword_pixels_preserved=true' in after,'Missing enhanced FX'
             assert b'home_locked=true' in after,'Home gate not preserved'
             ready=re.findall(rb'atlas_ready cells=32 cell=(\d+)x(\d+) native_button=true bytes=(\d+) tier=(\d+) width=(\d+)',after)
             assert ready,'Missing adaptive independent FX atlas'
@@ -447,7 +449,7 @@ def main():
             records=re.findall(rb'retired scene_bytes=(\d+) atlas_bytes=(\d+) references=0',log('GembladeCharacterMemory'))
             assert records,tag+' retirement evidence missing'
             scene_bytes,atlas_bytes=map(int,records[-1])
-            assert scene_bytes>=6564400+482*64*4 and atlas_bytes==5816320,('Unexpected retired character allocation',scene_bytes,atlas_bytes)
+            assert scene_bytes>=6671952 and atlas_bytes==5816320,('Unexpected retired character allocation',scene_bytes,atlas_bytes)
             time.sleep(2)
             idle=memory_snapshot(tag+'-title-idle')
             assert idle['pid']==baseline['pid'] and process_id()==pid,tag+' changed process'
@@ -459,10 +461,10 @@ def main():
                 cycles[-1]['checkpoint_title']=memory_snapshot(tag+'-checkpoint')
                 assert cycles[-1]['checkpoint_title']['pid']==baseline['pid']
         # Observe detached effects without counting unrelated active title rendering.
-        before_blink=log('GembladeCharacterBlink')
+        before_ambient=log('GembladeCharacterFx')
         before_fx=log('GembladeCharacterStart')
         time.sleep(8)
-        assert log('GembladeCharacterBlink')==before_blink,'Character blink continued after retirement'
+        assert log('GembladeCharacterFx')==before_ambient,'Character ambient effects continued after retirement'
         assert log('GembladeCharacterStart')==before_fx,'Character FX continued after retirement'
         settled=memory_snapshot('soak-settled')
         assert settled['pid']==baseline['pid']
