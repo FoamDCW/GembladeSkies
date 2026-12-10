@@ -635,3 +635,9 @@ User authorizes the next screen only after all five workstreams are complete: au
 - First-run assertions now execute exactly once, before the first valid name is saved. They inspect the actual profile keys (`name`, `class_level`) rather than assuming the preferences XML file must not exist; this permits harmless empty preferences metadata while still rejecting a persisted identity/level.
 - After the empty Start attempt, the same identity/level check and no-start-effect check remain. Later title returns still validate the creation screen and saved character without re-running fresh-install assertions.
 - QA-only patch; no app runtime code, UI geometry, images, hero sprite, class progression, or Home gate changed. Build135 Actions validation pending.
+
+## Build 136 — Android SharedPreferences QA parser
+- Build133 failed because UIAutomator exposes the name field hint as text; Build134 then failed because fresh-install QA assumed the SharedPreferences XML file must not exist; Build135 failed while parsing the profile XML in the new helper.
+- Reworked the profile reader to handle an absent/empty file as an empty profile, parse Android SharedPreferences string values from element text and primitive values from the `value` attribute, and include a bounded raw-content preview if the file is not valid XML.
+- Retains the once-only first-run lifecycle and checks that no saved `name` or `class_level` exists before valid naming; does not alter app runtime code, UI, art, or profile schema.
+- Build136 Actions run pending; QA and emulator results are not yet certified.
