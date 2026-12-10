@@ -70,7 +70,12 @@ def character_profile():
     except subprocess.CalledProcessError as exc:
         if b'No such file' in exc.output:return {}
         raise
-    if not raw.strip():return {}
+    # adb exec-out may return the remote cat diagnostic as stdout with exit code 0.
+    # Treat a missing preferences file as a pristine profile, not malformed XML.
+    stripped=raw.strip()
+    if not stripped:return {}
+    if stripped.startswith((b'cat: ',b'/system/bin/sh: cat:')) and (b'No such file' in stripped or b'not found' in stripped):
+        return {}
     try:
         root=ET.fromstring(raw.lstrip())
     except ET.ParseError as exc:
