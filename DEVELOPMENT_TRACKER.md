@@ -663,3 +663,8 @@ User authorizes the next screen only after all five workstreams are complete: au
 - Updated both UI test harnesses to detect and dismiss only this exact Android-owned prompt (title + resource ID + clickable Got it button), preserve screenshot/XML evidence, then re-dump the window and continue normal assertions. Arbitrary dialogs are not dismissed.
 - Runtime immersive behavior, hero art, Character Creation composition, naming/profile logic, and Home gate remain unchanged.
 - Build140 pending; require Build, QA, Emulator success and evidence of hidden bars plus restoration on title.
+
+## Build 141 — supplemental QA immersive prompt recovery
+- Build140: Build and Emulator passed; supplemental QA failed on `game-return-automatic-heading`. Its captured `game-return-automatic-heading.xml` proves the Android system overlay was present: `android:id/immersive_cling_title` = “Viewing full screen” and clickable `android:id/ok` = “Got it”. The overlay obscured the game UI; the earlier test-only patch was applied to the extracted emulator script but not to the repository's separately executed `qa/build56_supplemental.py`.
+- Corrected the actual supplemental QA script to preserve the system prompt XML/screenshot, tap only the exact Android-owned title/button pair, re-dump the hierarchy, and continue assertions. Bounds parsing uses the same digit regex convention as the existing harness.
+- No runtime app source or visual assets changed. Build141 validation pending; do not accept immersive screen until QA confirms heading and hidden bars after prompt dismissal, and title return restores system bars.
