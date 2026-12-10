@@ -70,7 +70,14 @@ def character_profile():
     except subprocess.CalledProcessError as exc:
         if b'No such file' in exc.output:return {}
         raise
-    return {n.get('name'):n.get('value') for n in ET.fromstring(raw)}
+    if not raw.strip():return {}
+    try:
+        root=ET.fromstring(raw.lstrip())
+    except ET.ParseError as exc:
+        preview=raw[:180].decode('utf-8','replace')
+        raise AssertionError('character_profile.xml is not readable Android SharedPreferences XML: '+repr(preview)) from exc
+    # Android stores string values as element text and primitive values in a value attribute.
+    return {n.get('name'):n.get('value',n.text) for n in root}
 def prefs():
     raw=adb('exec-out','run-as',PKG,'cat','shared_prefs/title_preferences.xml')
     return {n.get('name'):n.get('value') for n in ET.fromstring(raw)}
