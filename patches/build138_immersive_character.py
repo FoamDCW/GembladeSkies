@@ -7,8 +7,8 @@ s=main.read_text(encoding='utf-8')
 anchor='    private void openCharacterCreation(){\n'
 method='''    /** The supplied Character Creation reference is a full-bleed portrait scene. */
     private void setCharacterImmersive(boolean immersive){
-        final int bars=android.view.WindowInsets.Type.statusBars()|android.view.WindowInsets.Type.navigationBars();
         if(android.os.Build.VERSION.SDK_INT>=30){
+            final int bars=android.view.WindowInsets.Type.statusBars()|android.view.WindowInsets.Type.navigationBars();
             android.view.WindowInsetsController controller=getWindow().getInsetsController();
             if(controller!=null){
                 controller.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
