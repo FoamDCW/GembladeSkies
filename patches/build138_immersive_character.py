@@ -63,6 +63,60 @@ s=s.replace(old,new)
 main.write_text(s,encoding='utf-8')
 test=root/'tools/emulator_check.py'
 t=test.read_text(encoding='utf-8')
+# Dismiss Android's one-time immersive confirmation only when its exact system-owned
+# title and button are present. Preserve a screenshot/XML and then inspect the game.
+ui_old="""    data=adb('exec-out','cat','/sdcard/gemblade-window.xml')
+    (OUT/(name+'.xml')).write_bytes(data)
+    return ET.fromstring(data)
+"""
+ui_new="""    data=adb('exec-out','cat','/sdcard/gemblade-window.xml')
+    (OUT/(name+'.xml')).write_bytes(data)
+    root=ET.fromstring(data)
+    nodes=[n.attrib for n in root.iter('node')]
+    title=next((n for n in nodes if n.get('package')=='android' and n.get('resource-id')=='android:id/immersive_cling_title' and n.get('text')=='Viewing full screen'),None)
+    ok=next((n for n in nodes if n.get('package')=='android' and n.get('resource-id')=='android:id/ok' and n.get('text')=='Got it' and n.get('clickable')=='true'),None)
+    if title and ok:
+        (OUT/'immersive-cling-system.xml').write_bytes(data)
+        shot('immersive-cling-system')
+        l,top,r,b=map(int,re.findall(r'\\d+',ok['bounds']))
+        shell('input','tap',str((l+r)//2),str((top+b)//2))
+        time.sleep(.6)
+        shell('rm','-f','/sdcard/gemblade-window.xml')
+        shell('uiautomator','dump','/sdcard/gemblade-window.xml')
+        data=adb('exec-out','cat','/sdcard/gemblade-window.xml')
+        (OUT/(name+'-after-immersive-cling.xml')).write_bytes(data)
+        root=ET.fromstring(data)
+    return root
+"""
+assert t.count(ui_old)==1, 'emulator ui() anchor mismatch'
+t=t.replace(ui_old,ui_new)
+test.write_text(t,encoding='utf-8')
+qa_path=root.parent.parent/'qa/build56_supplemental.py'
+q=qa_path.read_text(encoding='utf-8')
+q_old="""    data=adb('exec-out','cat','/sdcard/gemblade-qa.xml')
+    save(tag+'.xml',data)
+    nodes=[n.attrib for n in ET.fromstring(data).iter('node')]
+"""
+q_new="""    data=adb('exec-out','cat','/sdcard/gemblade-qa.xml')
+    save(tag+'.xml',data)
+    nodes=[n.attrib for n in ET.fromstring(data).iter('node')]
+    title=next((n for n in nodes if n.get('package')=='android' and n.get('resource-id')=='android:id/immersive_cling_title' and n.get('text')=='Viewing full screen'),None)
+    ok=next((n for n in nodes if n.get('package')=='android' and n.get('resource-id')=='android:id/ok' and n.get('text')=='Got it' and n.get('clickable')=='true'),None)
+    if title and ok:
+        save('immersive-cling-system.xml',data)
+        shot('immersive-cling-system')
+        l,top,r,b=map(int,re.findall(r'\\d+',ok['bounds']))
+        shell('input','tap',str((l+r)//2),str((top+b)//2))
+        time.sleep(.6)
+        shell('rm','-f','/sdcard/gemblade-qa.xml')
+        shell('uiautomator','dump','/sdcard/gemblade-qa.xml')
+        data=adb('exec-out','cat','/sdcard/gemblade-qa.xml')
+        save(tag+'-after-immersive-cling.xml',data)
+        nodes=[n.attrib for n in ET.fromstring(data).iter('node')]
+"""
+assert q.count(q_old)==1, 'QA ui() anchor mismatch'
+q=q.replace(q_old,q_new)
+qa_path.write_text(q,encoding='utf-8')
 old="    find_text('สร้างตัวละคร','character-heading')\n    shot('05-character-creation-empty')"
 new="""    find_text('สร้างตัวละคร','character-heading')
     immersive=adb('logcat','-d','-s','GembladeCharacterImmersive:I','*:S')
