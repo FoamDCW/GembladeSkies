@@ -38,7 +38,7 @@ def ui(tag):
     if title and ok:
         save('immersive-cling-system.xml',data)
         shot('immersive-cling-system')
-        l,t,r,b=map(int,re.findall(r'\\d+',ok['bounds']))
+        l,t,r,b=map(int,re.findall(r'\d+',ok['bounds']))
         shell('input','tap',str((l+r)//2),str((t+b)//2))
         time.sleep(.6)
         shell('rm','-f','/sdcard/gemblade-qa.xml')
