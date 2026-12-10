@@ -624,3 +624,8 @@ User authorizes the next screen only after all five workstreams are complete: au
 - Added a supplemental emulator gate before any random name or save: the fresh name field must be empty and enabled, Start Playing must be enabled, the saved-status badge must be absent, and no character profile file may exist.
 - Tapping Start Playing with the empty first-run field must not create a profile or trigger the start animation. The test captures the untouched first-run screen and writes a separate PASS evidence file.
 - QA-only change; no Android runtime code, artwork, profile schema, navigation, or Home gate changed. Workflow run is pending; visual comparison with the user's exact reference and physical-device review remain separate acceptance items.
+
+## Build 134 — first-run QA placeholder correction
+- Build133 compiled and its emulator job passed; supplemental QA stopped because Android UIAutomator exposes the EditText hint as the node's `text` value (`กรอกชื่อตัวละคร...`) even though the field contains no user-entered characters. This was a test assertion defect, not evidence of a saved profile or runtime failure.
+- Updated the fresh-profile assertion to accept either an empty accessibility text or the exact visible placeholder, while retaining the independent checks for enabled controls, absent saved-status text, absent profile file, and no profile/start effect after tapping Start with no name.
+- No runtime Java, image assets, layout coordinates, profile schema, or navigation changed in this correction. Run pending; compare the captured screen to the user's latest reference after QA passes.
