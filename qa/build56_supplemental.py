@@ -112,7 +112,7 @@ def return_after_confirmation(tag):
         first_field=node(tag+'-character-field',lambda n:n.get('class')=='android.widget.EditText' and n.get('content-desc')=='กรอกชื่อตัวละคร')
         if REFERENCE_ENABLED:
             # Capture the true first-run state before any generated or saved name is entered.
-            assert first_field.get('text','')=='','First-run name field was not empty'
+            assert first_field.get('text','') in ('','กรอกชื่อตัวละคร...'),'First-run field must be empty and expose only the reference placeholder'
             assert first_field.get('enabled')=='true','First-run name field is disabled'
             first_play=text('เริ่มเล่น',tag+'-character-confirm')
             assert first_play.get('enabled')=='true','First-run start control is disabled'
