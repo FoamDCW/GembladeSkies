@@ -652,3 +652,8 @@ User authorizes the next screen only after all five workstreams are complete: au
 - Confirmed the most obvious mismatch is Android status/navigation chrome: Build137 screenshot shows the status bar and gesture bar framing the artwork, while the supplied reference is full-bleed. Added a Character Creation-only immersive mode (hide status + navigation bars with transient swipe reveal), with a verified restore path when returning to title and re-application after resume. Other title/loading screens keep their existing system-bar behavior.
 - Added emulator assertions for actual hidden state while Character Creation is visible and visible state restored on title return. Captures remain real emulator screenshots; no screenshot is used as in-app UI.
 - No hero sprite, background art, text, panel coordinates, naming rules, class/profile behavior, or navigation gate changed. Visual comparison remains excluding the hero as requested. Build138 run pending.
+
+## Build 139 — API-level guard for immersive system bars
+- Build138 did not reach QA/Emulator: `:app:lintDebug` failed on two NewApi errors because `WindowInsets.Type.statusBars()` and `navigationBars()` were evaluated before the SDK 30 guard, while minSdk is 26. The lint report confirms these are the only fatal errors; other listed findings are warnings.
+- Moved both API-30-only type calls inside the SDK >= 30 branch. The legacy immersive-flag path remains for API 26–29. No change to Character Creation artwork, layout, or hero.
+- Build139 validation pending; require build, QA and emulator to pass before accepting full-screen behavior.
