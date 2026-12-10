@@ -629,3 +629,9 @@ User authorizes the next screen only after all five workstreams are complete: au
 - Build133 compiled and its emulator job passed; supplemental QA stopped because Android UIAutomator exposes the EditText hint as the node's `text` value (`กรอกชื่อตัวละคร...`) even though the field contains no user-entered characters. This was a test assertion defect, not evidence of a saved profile or runtime failure.
 - Updated the fresh-profile assertion to accept either an empty accessibility text or the exact visible placeholder, while retaining the independent checks for enabled controls, absent saved-status text, absent profile file, and no profile/start effect after tapping Start with no name.
 - No runtime Java, image assets, layout coordinates, profile schema, or navigation changed in this correction. Run pending; compare the captured screen to the user's latest reference after QA passes.
+
+## Build 135 — correct first-run QA lifecycle
+- Build134 build passed; QA failed in the supplemental script at the second/return-to-character flow because the first-run assertion was repeated after a profile had already been saved. The failure also treated the mere existence of the SharedPreferences XML file as proof of a saved character.
+- First-run assertions now execute exactly once, before the first valid name is saved. They inspect the actual profile keys (`name`, `class_level`) rather than assuming the preferences XML file must not exist; this permits harmless empty preferences metadata while still rejecting a persisted identity/level.
+- After the empty Start attempt, the same identity/level check and no-start-effect check remain. Later title returns still validate the creation screen and saved character without re-running fresh-install assertions.
+- QA-only patch; no app runtime code, UI geometry, images, hero sprite, class progression, or Home gate changed. Build135 Actions validation pending.
