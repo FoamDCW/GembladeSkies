@@ -657,3 +657,9 @@ User authorizes the next screen only after all five workstreams are complete: au
 - Build138 did not reach QA/Emulator: `:app:lintDebug` failed on two NewApi errors because `WindowInsets.Type.statusBars()` and `navigationBars()` were evaluated before the SDK 30 guard, while minSdk is 26. The lint report confirms these are the only fatal errors; other listed findings are warnings.
 - Moved both API-30-only type calls inside the SDK >= 30 branch. The legacy immersive-flag path remains for API 26–29. No change to Character Creation artwork, layout, or hero.
 - Build139 validation pending; require build, QA and emulator to pass before accepting full-screen behavior.
+
+## Build 140 — first-use Android immersive prompt in QA
+- Build139: Android Build succeeded (123 steps), but QA and Emulator both stopped before checking the character screen. Captured UI hierarchy and screenshot show Android-owned `android:id/immersive_cling_title` = “Viewing full screen” and `android:id/ok` = “Got it” covering the already-rendered Character Creation page. This is the OS first-use confirmation for immersive mode, not a missing game view.
+- Updated both UI test harnesses to detect and dismiss only this exact Android-owned prompt (title + resource ID + clickable Got it button), preserve screenshot/XML evidence, then re-dump the window and continue normal assertions. Arbitrary dialogs are not dismissed.
+- Runtime immersive behavior, hero art, Character Creation composition, naming/profile logic, and Home gate remain unchanged.
+- Build140 pending; require Build, QA, Emulator success and evidence of hidden bars plus restoration on title.
