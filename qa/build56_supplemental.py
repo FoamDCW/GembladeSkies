@@ -31,6 +31,21 @@ def ui(tag):
     data=adb('exec-out','cat','/sdcard/gemblade-qa.xml')
     save(tag+'.xml',data)
     nodes=[n.attrib for n in ET.fromstring(data).iter('node')]
+    # Android's one-time immersive confirmation covers the game on first full-screen entry.
+    # Dismiss only the exact Android-owned "Viewing full screen" prompt and preserve evidence.
+    title=next((n for n in nodes if n.get('package')=='android' and n.get('resource-id')=='android:id/immersive_cling_title' and n.get('text')=='Viewing full screen'),None)
+    ok=next((n for n in nodes if n.get('package')=='android' and n.get('resource-id')=='android:id/ok' and n.get('text')=='Got it' and n.get('clickable')=='true'),None)
+    if title and ok:
+        save('immersive-cling-system.xml',data)
+        shot('immersive-cling-system')
+        l,t,r,b=map(int,re.findall(r'\\d+',ok['bounds']))
+        shell('input','tap',str((l+r)//2),str((t+b)//2))
+        time.sleep(.6)
+        shell('rm','-f','/sdcard/gemblade-qa.xml')
+        shell('uiautomator','dump','/sdcard/gemblade-qa.xml')
+        data=adb('exec-out','cat','/sdcard/gemblade-qa.xml')
+        save(tag+'-after-immersive-cling.xml',data)
+        nodes=[n.attrib for n in ET.fromstring(data).iter('node')]
     # Recover only confirmed Pixel Launcher ANR; retain evidence, never suppress a game error.
     title=next((n for n in nodes if n.get('package')=='android' and n.get('resource-id')=='android:id/alertTitle' and n.get('text')=="Pixel Launcher isn't responding"),None)
     close=next((n for n in nodes if n.get('package')=='android' and n.get('resource-id')=='android:id/aerr_close' and n.get('text')=='Close app' and n.get('clickable')=='true'),None)
