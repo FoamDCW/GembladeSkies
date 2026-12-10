@@ -641,3 +641,8 @@ User authorizes the next screen only after all five workstreams are complete: au
 - Reworked the profile reader to handle an absent/empty file as an empty profile, parse Android SharedPreferences string values from element text and primitive values from the `value` attribute, and include a bounded raw-content preview if the file is not valid XML.
 - Retains the once-only first-run lifecycle and checks that no saved `name` or `class_level` exists before valid naming; does not alter app runtime code, UI, art, or profile schema.
 - Build136 Actions run pending; QA and emulator results are not yet certified.
+
+## Build 137 — missing SharedPreferences file detection
+- Build136 build (122 steps) and emulator (13 steps) passed; supplemental QA failed because `adb exec-out run-as ... cat shared_prefs/character_profile.xml` returned the remote `cat: ... No such file or directory` diagnostic as stdout with a zero host exit code. The prior helper only handled a CalledProcessError and incorrectly attempted to parse this diagnostic as XML.
+- The QA reader now treats empty output and explicit remote missing-file diagnostics as an empty first-run profile; actual malformed XML still fails with a bounded diagnostic preview.
+- QA-only correction; no game runtime, UI, art, or profile data changed. Build137 run pending.
