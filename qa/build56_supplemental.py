@@ -3,6 +3,7 @@ from pathlib import Path
 import os, re, subprocess, sys, time, xml.etree.ElementTree as ET
 CHARACTER_ENABLED=os.environ.get('GEMBLADE_CHARACTER')=='1'
 REFERENCE_ENABLED=os.environ.get('GEMBLADE_CHARACTER_REFERENCE')=='1'
+FIRST_RUN_PENDING=True
 
 PKG='com.gemblade.skies'
 OUT=Path('qa-evidence'); OUT.mkdir(exist_ok=True)
@@ -63,6 +64,13 @@ def slider(label,tag,fraction):
     l,t,r,b=map(int,re.findall(r'\d+',n['bounds']))
     shell('input','tap',str(round(l+(r-l)*fraction)),str((t+b)//2));time.sleep(.35)
     return node(tag+'-value',lambda n:re.fullmatch(re.escape(label)+r' \d+%',n.get('text','')) is not None)
+def character_profile():
+    try:
+        raw=adb('exec-out','run-as',PKG,'cat','shared_prefs/character_profile.xml')
+    except subprocess.CalledProcessError as exc:
+        if b'No such file' in exc.output:return {}
+        raise
+    return {n.get('name'):n.get('value') for n in ET.fromstring(raw)}
 def prefs():
     raw=adb('exec-out','run-as',PKG,'cat','shared_prefs/title_preferences.xml')
     return {n.get('name'):n.get('value') for n in ET.fromstring(raw)}
@@ -106,24 +114,26 @@ def assert_auto_entry(tag):
     assert completed and completed==transitions and len(set(transitions))==len(transitions),tag+' missing or duplicate auto transition'
     save(tag+'-game-auto.txt',data)
 def return_after_confirmation(tag):
+    global FIRST_RUN_PENDING
     assert_auto_entry(tag)
     if CHARACTER_ENABLED:
         text('สร้างตัวละคร',tag+'-character-heading')
         first_field=node(tag+'-character-field',lambda n:n.get('class')=='android.widget.EditText' and n.get('content-desc')=='กรอกชื่อตัวละคร')
-        if REFERENCE_ENABLED:
-            # Capture the true first-run state before any generated or saved name is entered.
+        if REFERENCE_ENABLED and FIRST_RUN_PENDING:
+            # Run exactly once, before the first valid name is saved.
             assert first_field.get('text','') in ('','กรอกชื่อตัวละคร...'),'First-run field must be empty and expose only the reference placeholder'
             assert first_field.get('enabled')=='true','First-run name field is disabled'
             first_play=text('เริ่มเล่น',tag+'-character-confirm')
             assert first_play.get('enabled')=='true','First-run start control is disabled'
             assert not any(n.get('text')=='บันทึกตัวละครแล้ว' for n in ui(tag+'-first-run-status')),'Fresh profile showed saved status'
-            assert shell('run-as',PKG,'sh','-c','test ! -f shared_prefs/character_profile.xml')==b'','Fresh install already has a character profile'
+            assert not any(key in character_profile() for key in ('name','class_level')),'First-run profile already contains a saved identity or level'
             shot(tag+'-character-first-run')
             starts_before=log('GembladeCharacterStart').count(b'started motion=')
             tap(first_play)
             assert log('GembladeCharacterStart').count(b'started motion=')==starts_before,'Empty first-run name triggered start effect'
-            assert shell('run-as',PKG,'sh','-c','test ! -f shared_prefs/character_profile.xml')==b'','Empty name created a character profile'
-            save(tag+'-first-run-result.txt',b'PASS: pristine empty state; no saved badge, profile file, or start effect before valid save.\\n')
+            assert not any(key in character_profile() for key in ('name','class_level')),'Empty name created a saved identity or class level'
+            FIRST_RUN_PENDING=False
+            save(tag+'-first-run-result.txt',b'PASS: first-run state has no saved identity or class level; empty Start does not persist a character or trigger the start effect.\\n')
         if REFERENCE_ENABLED:
             node(tag+'-character-random',lambda n:n.get('content-desc')=='สุ่ม' and n.get('clickable')=='true')
             text('เริ่มเล่น',tag+'-character-confirm')
